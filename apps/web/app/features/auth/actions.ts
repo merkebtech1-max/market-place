@@ -15,10 +15,21 @@ export function loginWithOtp(phone: string, code: string) {
   });
 }
 
-export function registerWithOtp(phone: string, code: string, displayName: string) {
+export function registerWithOtp(
+  phone: string,
+  code: string,
+  displayName: string,
+) {
   return apiRequest<AuthResponse>("/auth/register", {
     method: "POST",
     body: JSON.stringify({ phone, code, displayName }),
+  });
+}
+
+export function loginWithGoogle(accessToken: string) {
+  return apiRequest<AuthResponse>("/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ accessToken }),
   });
 }
 

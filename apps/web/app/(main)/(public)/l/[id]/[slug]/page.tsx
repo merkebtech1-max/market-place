@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/layout/Container";
 import { Badge } from "@/components/ui/Badge";
-import { MapPinIcon, ShareIcon, ShieldIcon } from "@/components/ui/Icon";
+import { MapPinIcon, ShieldIcon } from "@/components/ui/Icon";
 import { ListingGallery } from "@/features/listings/components/ListingGallery";
 import { ListingActions } from "@/features/listings/components/ListingActions";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
@@ -207,13 +207,6 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
 
       <ListingActions listingId={listing.id} available={listing.status === "active"} />
 
-      <button
-        type="button"
-        className="tap-target flex w-full items-center justify-center gap-2 rounded-control border border-border text-sm font-medium text-ink-muted hover:text-ink"
-      >
-        <ShareIcon className="h-4 w-4" />
-        <T k="common.share" />
-      </button>
       <ReportListingButton listingId={listing.id} />
 
       <div className="border-t border-border pt-4">
