@@ -112,7 +112,9 @@ export function AccountMenuContent({ onNavigate }: { onNavigate?: () => void }) 
         <Avatar name={accountName} size="lg" mode="letter" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink">{accountName}</span>
-          <span className="block text-xs text-ink-muted">{profile?.phone || t("account.viewAccount")}</span>
+          <span className="block text-xs text-ink-muted">
+            {profile?.email || profile?.phone || t("account.viewAccount")}
+          </span>
         </span>
         <ChevronRightIcon className="h-4 w-4 text-ink-muted" />
       </Link>

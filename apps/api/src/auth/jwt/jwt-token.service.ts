@@ -6,8 +6,14 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 /** Shape of the JWT access token payload */
 export interface TokenPayload {
   sub: string;
-  phone: string;
+  phone?: string;
+  email?: string;
   sessionId: string;
+}
+
+export interface TokenIdentity {
+  phone?: string | null;
+  email?: string | null;
 }
 
 /** Pair of tokens returned after successful authentication */
@@ -27,14 +33,28 @@ export class JwtTokenService {
   ) {}
 
   /** Signs and returns only the access JWT — refresh token is managed separately by AuthService */
-  async generateAccessToken(userId: string, phone: string, sessionId: string): Promise<string> {
+  async generateAccessToken(
+    userId: string,
+    identity: TokenIdentity,
+    sessionId: string,
+  ): Promise<string> {
     try {
-      const payload: TokenPayload = { sub: userId, phone, sessionId };
+      const payload: TokenPayload = {
+        sub: userId,
+        sessionId,
+        ...(identity.phone ? { phone: identity.phone } : {}),
+        ...(identity.email ? { email: identity.email } : {}),
+      };
       const accessToken = await this.jwtService.signAsync(payload);
-      this.logger.log(`Access token generated for user=${userId} session=${sessionId}`);
+      this.logger.log(
+        `Access token generated for user=${userId} session=${sessionId}`,
+      );
       return accessToken;
     } catch (error) {
-      this.logger.error(`Failed to generate access token for user=${userId} session=${sessionId}`, error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        `Failed to generate access token for user=${userId} session=${sessionId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       throw new Error('Failed to generate access token');
     }
   }
@@ -47,9 +67,14 @@ export class JwtTokenService {
   }
 
   /** Extracts sessionId and random part from a refresh token */
-  private parseRefreshToken(refreshToken: string): { sessionId: string | undefined; randomPart: string } {
+  private parseRefreshToken(refreshToken: string): {
+    sessionId: string | undefined;
+    randomPart: string;
+  } {
     const sessionId = this.extractSessionIdFromRefreshToken(refreshToken);
-    const randomPart = sessionId ? refreshToken.substring(sessionId.length + 1) : refreshToken;
+    const randomPart = sessionId
+      ? refreshToken.substring(sessionId.length + 1)
+      : refreshToken;
     return { sessionId, randomPart };
   }
 
@@ -75,7 +100,10 @@ export class JwtTokenService {
       if (computed.length !== stored.length) return false;
       return timingSafeEqual(computed, stored);
     } catch (error) {
-      this.logger.error('Refresh token hash verification failed', error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        'Refresh token hash verification failed',
+        error instanceof Error ? error.stack : String(error),
+      );
       return false;
     }
   }

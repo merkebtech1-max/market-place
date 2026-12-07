@@ -5,7 +5,8 @@ import { authenticatedApiRequest } from "@/lib/auth";
 
 export interface AccountProfile {
   id: string;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   displayName: string;
   avatarKey: string | null;
   role: "USER" | "MODERATOR" | "ADMIN";

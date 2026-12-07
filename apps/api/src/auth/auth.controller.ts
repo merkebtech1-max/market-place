@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Headers, Logger, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Logger,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from './auth.service.js';
 import { OtpService } from './otp/otp.service.js';
@@ -9,6 +17,8 @@ import { RefreshDto } from './dto/refresh.dto.js';
 import { hashIp } from './common/ip-hash.util.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
 import type { TokenPayload } from './jwt/jwt-token.service.js';
+import { GoogleLoginDto } from './dto/google-login.dto.js';
+import { SupabaseAuthService } from './supabase-auth.service.js';
 
 /** Handles HTTP routes for authentication: OTP request, register, login, and logout */
 @Controller('auth')
@@ -18,6 +28,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly otpService: OtpService,
+    private readonly supabaseAuthService: SupabaseAuthService,
   ) {}
 
   /** Returns the public account details for the authenticated user. */
@@ -28,6 +39,31 @@ export class AuthController {
     return { success: true, data };
   }
 
+  /** Exchange a verified Supabase Google session for the app's existing JWT session. */
+  @Post('google')
+  async googleLogin(
+    @Body() dto: GoogleLoginDto,
+    @Headers('user-agent') userAgent?: string,
+    @Headers('cf-connecting-ip') cfIp?: string,
+    @Headers('x-forwarded-for') xff?: string,
+  ) {
+    const identity = await this.supabaseAuthService.verifyGoogleAccessToken(
+      dto.accessToken,
+    );
+    const result = await this.authService.loginWithGoogle(
+      identity,
+      userAgent,
+      hashIp(cfIp, xff),
+    );
+
+    return {
+      success: true,
+      message: 'Signed in with Google successfully',
+      userId: result.userId,
+      tokens: result.tokens,
+    };
+  }
+
   /** Sends an OTP to the provided phone number */
   @Post('otp/request')
   async requestOtp(
@@ -35,15 +71,22 @@ export class AuthController {
     @Headers('cf-connecting-ip') cfIp?: string,
     @Headers('x-forwarded-for') xff?: string,
   ) {
-    this.logger.log(`[REQUEST] POST /auth/otp/request - OTP request for phone=${dto.phone}`);
+    this.logger.log(
+      `[REQUEST] POST /auth/otp/request - OTP request for phone=${dto.phone}`,
+    );
 
     try {
       await this.otpService.requestOtp(dto.phone, hashIp(cfIp, xff));
 
-      this.logger.log(`[RESPONSE] POST /auth/otp/request - OTP sent successfully for phone=${dto.phone}`);
+      this.logger.log(
+        `[RESPONSE] POST /auth/otp/request - OTP sent successfully for phone=${dto.phone}`,
+      );
       return { success: true, message: 'OTP sent successfully' };
     } catch (error) {
-      this.logger.error(`[ERROR] POST /auth/otp/request - Request failed for phone=${dto.phone} - ${error instanceof Error ? error.message : 'Unknown error'}`, error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        `[ERROR] POST /auth/otp/request - Request failed for phone=${dto.phone} - ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       throw error;
     }
   }
@@ -56,7 +99,9 @@ export class AuthController {
     @Headers('cf-connecting-ip') cfIp?: string,
     @Headers('x-forwarded-for') xff?: string,
   ) {
-    this.logger.log(`[REQUEST] POST /auth/register - Registration attempt for phone=${dto.phone}, displayName="${dto.displayName}"`);
+    this.logger.log(
+      `[REQUEST] POST /auth/register - Registration attempt for phone=${dto.phone}, displayName="${dto.displayName}"`,
+    );
 
     try {
       const result = await this.authService.register(
@@ -70,7 +115,9 @@ export class AuthController {
         hashIp(cfIp, xff),
       );
 
-      this.logger.log(`[RESPONSE] POST /auth/register - Registration successful: userId=${result.userId}, phone=${dto.phone}`);
+      this.logger.log(
+        `[RESPONSE] POST /auth/register - Registration successful: userId=${result.userId}, phone=${dto.phone}`,
+      );
       return {
         success: true,
         message: 'Account created successfully',
@@ -78,7 +125,10 @@ export class AuthController {
         tokens: result.tokens,
       };
     } catch (error) {
-      this.logger.error(`[ERROR] POST /auth/register - Request failed for phone=${dto.phone} - ${error instanceof Error ? error.message : 'Unknown error'}`, error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        `[ERROR] POST /auth/register - Request failed for phone=${dto.phone} - ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       throw error;
     }
   }
@@ -91,7 +141,9 @@ export class AuthController {
     @Headers('cf-connecting-ip') cfIp?: string,
     @Headers('x-forwarded-for') xff?: string,
   ) {
-    this.logger.log(`[REQUEST] POST /auth/login - Login attempt for phone=${dto.phone}`);
+    this.logger.log(
+      `[REQUEST] POST /auth/login - Login attempt for phone=${dto.phone}`,
+    );
 
     try {
       const result = await this.authService.login(
@@ -101,7 +153,9 @@ export class AuthController {
         hashIp(cfIp, xff),
       );
 
-      this.logger.log(`[RESPONSE] POST /auth/login - Login successful: userId=${result.userId}, phone=${dto.phone}`);
+      this.logger.log(
+        `[RESPONSE] POST /auth/login - Login successful: userId=${result.userId}, phone=${dto.phone}`,
+      );
       return {
         success: true,
         message: 'Logged in successfully',
@@ -109,7 +163,10 @@ export class AuthController {
         tokens: result.tokens,
       };
     } catch (error) {
-      this.logger.error(`[ERROR] POST /auth/login - Request failed for phone=${dto.phone} - ${error instanceof Error ? error.message : 'Unknown error'}`, error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        `[ERROR] POST /auth/login - Request failed for phone=${dto.phone} - ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       throw error;
     }
   }
@@ -121,15 +178,22 @@ export class AuthController {
   @Post('logout')
   @UseGuards(AuthGuard('jwt'))
   async logout(@CurrentUser() user: TokenPayload) {
-    this.logger.log(`[REQUEST] POST /auth/logout - Logout attempt for userId=${user.sub}, sessionId=${user.sessionId}`);
+    this.logger.log(
+      `[REQUEST] POST /auth/logout - Logout attempt for userId=${user.sub}, sessionId=${user.sessionId}`,
+    );
 
     try {
       await this.authService.logout(user.sessionId);
 
-      this.logger.log(`[RESPONSE] POST /auth/logout - Logout successful: userId=${user.sub}, sessionId=${user.sessionId}`);
+      this.logger.log(
+        `[RESPONSE] POST /auth/logout - Logout successful: userId=${user.sub}, sessionId=${user.sessionId}`,
+      );
       return { success: true, message: 'Logged out successfully' };
     } catch (error) {
-      this.logger.error(`[ERROR] POST /auth/logout - Request failed for userId=${user.sub}, sessionId=${user.sessionId} - ${error instanceof Error ? error.message : 'Unknown error'}`, error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        `[ERROR] POST /auth/logout - Request failed for userId=${user.sub}, sessionId=${user.sessionId} - ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       throw error;
     }
   }
@@ -142,7 +206,9 @@ export class AuthController {
     try {
       const result = await this.authService.refreshTokens(dto.refreshToken);
 
-      this.logger.log(`[RESPONSE] POST /auth/refresh - Token refresh successful: userId=${result.userId}`);
+      this.logger.log(
+        `[RESPONSE] POST /auth/refresh - Token refresh successful: userId=${result.userId}`,
+      );
       return {
         success: true,
         message: 'Tokens refreshed successfully',
@@ -150,7 +216,10 @@ export class AuthController {
         tokens: result.tokens,
       };
     } catch (error) {
-      this.logger.error(`[ERROR] POST /auth/refresh - Request failed - ${error instanceof Error ? error.message : 'Unknown error'}`, error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        `[ERROR] POST /auth/refresh - Request failed - ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       throw error;
     }
   }

@@ -8,7 +8,12 @@ import { AuthService } from './auth.service.js';
 import { OtpService } from './otp/otp.service.js';
 import { JwtTokenService } from './jwt/jwt-token.service.js';
 import { JwtStrategy } from './jwt/jwt.strategy.js';
-import { AfroMessageOtpProvider, ConsoleOtpProvider, OTP_PROVIDER } from './otp/otp.providers.js';
+import {
+  AfroMessageOtpProvider,
+  ConsoleOtpProvider,
+  OTP_PROVIDER,
+} from './otp/otp.providers.js';
+import { SupabaseAuthService } from './supabase-auth.service.js';
 
 /** Factory that provides the OTP delivery provider */
 const otpProviderFactory: Provider = {
@@ -37,7 +42,14 @@ const otpProviderFactory: Provider = {
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, OtpService, JwtTokenService, JwtStrategy, otpProviderFactory],
+  providers: [
+    AuthService,
+    OtpService,
+    JwtTokenService,
+    JwtStrategy,
+    SupabaseAuthService,
+    otpProviderFactory,
+  ],
   exports: [JwtStrategy, PassportModule, JwtTokenService, JwtModule],
 })
 export class AuthModule {}
