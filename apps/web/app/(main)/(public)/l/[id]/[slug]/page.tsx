@@ -6,7 +6,6 @@ import { MapPinIcon, ShieldIcon } from "@/components/ui/Icon";
 import { ListingGallery } from "@/features/listings/components/ListingGallery";
 import { ListingActions } from "@/features/listings/components/ListingActions";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
-import { ReportListingButton } from "@/features/message/components/ReportListingButton";
 import { Price } from "@/features/listings/components/Price";
 import { SellerHeader } from "@/features/profiles/components/SellerHeader";
 import { T } from "@/il8n/T";
@@ -185,7 +184,6 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
       </div>
 
       <div className="mt-3">
-        <ReportListingButton listingId={listing.id} />
       </div>
     </div>
   );

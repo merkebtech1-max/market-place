@@ -1,10 +1,8 @@
 import Image from "next/image";
 import { Container } from "@/components/layout/Container";
-import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { CategoryRail } from "@/features/catalog/components/CategoryCard";
 import { HomeBrowseFilters } from "@/features/listings/components/HomeBrowseFilters";
-import { PromotedRail } from "@/features/listings/components/PromotedRail";
 import { SearchIcon } from "@/components/ui/Icon";
 import { T } from "@/il8n/T";
 import { getCategories, getListings } from "@/features/listings/api";
@@ -21,7 +19,6 @@ export default async function MarketplaceHomePage() {
     getListings().catch(() => ({ listings: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } })),
     getCategories().catch(() => []),
   ]);
-  const promoted = listings.slice(0, 8);
 
   return (
     <div className="pb-6 md:pb-10">
@@ -67,20 +64,6 @@ export default async function MarketplaceHomePage() {
       </section>
 
       <Container className="mt-8 space-y-10">
-        {promoted.length > 0 && (
-          <section aria-labelledby="promoted-heading">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 id="promoted-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
-                <T k="home.promotedTitle" />
-                <Badge variant="featured">
-                  <T k="badges.featured" />
-                </Badge>
-              </h2>
-            </div>
-            <PromotedRail listings={promoted} />
-          </section>
-        )}
-
         <HomeBrowseFilters
           listings={listings}
           defaultCity={HOME_CITY}
