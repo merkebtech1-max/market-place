@@ -4,6 +4,7 @@ import {
   Get,
   Headers,
   Logger,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -19,6 +20,7 @@ import { CurrentUser } from './decorators/current-user.decorator.js';
 import type { TokenPayload } from './jwt/jwt-token.service.js';
 import { GoogleLoginDto } from './dto/google-login.dto.js';
 import { SupabaseAuthService } from './supabase-auth.service.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 
 /** Handles HTTP routes for authentication: OTP request, register, login, and logout */
 @Controller('auth')
@@ -36,6 +38,17 @@ export class AuthController {
   @UseGuards(AuthGuard('jwt'))
   async me(@CurrentUser() user: TokenPayload) {
     const data = await this.authService.getCurrentUser(user.sub);
+    return { success: true, data };
+  }
+
+  /** Updates the authenticated user's public marketplace profile. */
+  @Patch('me')
+  @UseGuards(AuthGuard('jwt'))
+  async updateMe(
+    @CurrentUser() user: TokenPayload,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    const data = await this.authService.updateCurrentUser(user.sub, dto);
     return { success: true, data };
   }
 

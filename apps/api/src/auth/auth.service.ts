@@ -17,6 +17,7 @@ import {
   isBannedStatus,
 } from './common/account-status.js';
 import type { GoogleIdentity } from './supabase-auth.service.js';
+import type { UpdateProfileDto } from './dto/update-profile.dto.js';
 
 /** Tokens returned after a successful login or registration */
 export interface AuthResult {
@@ -30,6 +31,15 @@ export interface CurrentUserProfile {
   email: string | null;
   displayName: string;
   avatarKey: string | null;
+  bio: string | null;
+  cityId: string | null;
+  subcityId: string | null;
+  emailVerifiedAt: Date | null;
+  phoneVerifiedAt: Date | null;
+  hasGoogleIdentity: boolean;
+  ratingAvg: number;
+  ratingCount: number;
+  createdAt: Date;
   role: string;
   status: string;
 }
@@ -54,12 +64,37 @@ export class AuthService {
         email: true,
         displayName: true,
         avatarKey: true,
+        bio: true,
+        cityId: true,
+        subcityId: true,
+        emailVerifiedAt: true,
+        phoneVerifiedAt: true,
+        supabaseUserId: true,
+        ratingAvg: true,
+        ratingCount: true,
+        createdAt: true,
         role: true,
         status: true,
       },
     });
     if (!user) throw new NotFoundException('User not found.');
-    return user;
+    const { supabaseUserId, ratingAvg, ...profile } = user;
+    return {
+      ...profile,
+      hasGoogleIdentity: Boolean(supabaseUserId),
+      ratingAvg: Number(ratingAvg),
+    };
+  }
+
+  async updateCurrentUser(userId: string, dto: UpdateProfileDto): Promise<CurrentUserProfile> {
+    const data: { displayName?: string; bio?: string | null } = {};
+    if (dto.displayName !== undefined) data.displayName = dto.displayName.trim();
+    if (dto.bio !== undefined) data.bio = dto.bio.trim() || null;
+
+    if (Object.keys(data).length > 0) {
+      await this.prisma.user.update({ where: { id: userId }, data });
+    }
+    return this.getCurrentUser(userId);
   }
 
   /** Find or create the marketplace account for a verified Google identity. */

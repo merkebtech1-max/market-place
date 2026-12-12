@@ -5,6 +5,7 @@ const sizeMap = {
   sm: 28,
   md: 40,
   lg: 56,
+  xl: 144,
 } as const;
 
 function initialsOf(name: string, mode: "initials" | "letter") {
@@ -55,7 +56,7 @@ export function Avatar({
         mode === "letter"
           ? "bg-primary text-white shadow-elevation-1 ring-2 ring-primary/15"
           : "bg-primary-soft text-primary",
-        size === "sm" ? "text-xs" : size === "md" ? "text-sm" : "text-base",
+        size === "sm" ? "text-xs" : size === "md" ? "text-sm" : size === "xl" ? "text-4xl" : "text-base",
         className
       )}
     >

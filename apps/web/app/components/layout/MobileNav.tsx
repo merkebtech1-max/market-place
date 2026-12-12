@@ -15,7 +15,7 @@ const tabs = [
 ] as const;
 
 /** Account stays highlighted across the pages its menu leads to. */
-const accountPrefixes = ["/account", "/dashboard", "/messages", "/notifications", "/support"];
+const accountPrefixes = ["/account", "/profile", "/settings", "/dashboard", "/messages", "/notifications", "/support"];
 
 function matches(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);

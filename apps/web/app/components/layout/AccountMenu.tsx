@@ -7,10 +7,10 @@ import { Avatar } from "@/components/ui/Avatar";
 import {
   BookmarkIcon,
   ChatIcon,
-  ChevronRightIcon,
   HelpCircleIcon,
   LogOutIcon,
   PackageIcon,
+  SettingsIcon,
   UserIcon,
 } from "@/components/ui/Icon";
 import { useSavedIds } from "@/features/listings/saved";
@@ -68,8 +68,6 @@ export function AccountMenuContent({
     getServerIsAuthenticated
   );
   const savedCount = useSavedIds().length;
-  const profile = useAccountProfile(isAuthenticated);
-  const accountName = profile?.displayName || t("nav.account");
 
   if (!isAuthenticated) {
     return (
@@ -110,20 +108,10 @@ export function AccountMenuContent({
 
   return (
     <div>
-      <Link
-        href="/account"
-        onClick={onNavigate}
-        className="flex items-center gap-3 border-b border-border p-4 hover:bg-primary-soft/40"
-      >
-        <Avatar name={accountName} size="lg" mode="letter" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-ink">{accountName}</span>
-          <span className="block text-xs text-ink-muted">
-            {profile?.email || profile?.phone || t("account.viewAccount")}
-          </span>
-        </span>
-        <ChevronRightIcon className="h-4 w-4 text-ink-muted" />
-      </Link>
+      <nav aria-label="Profile shortcuts" className="space-y-0.5 border-b border-border p-1.5">
+        <Row href="/profile" icon={UserIcon} label="Profile" onNavigate={onNavigate} />
+        <Row href="/settings" icon={SettingsIcon} label="Settings" onNavigate={onNavigate} />
+      </nav>
       <nav aria-label={t("nav.account")} className="space-y-0.5 p-1.5">
         {accountItems.filter(({ key }) => !hideHeaderDuplicates || !["saved", "messages"].includes(key)).map(({ href, key, icon }) => (
           <Row key={key} href={href} icon={icon} label={t(`account.${key}`)} badge={key === "saved" ? savedCount : undefined} onNavigate={onNavigate} />
