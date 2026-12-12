@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { SearchIcon } from "@/components/ui/Icon";
+import { ChevronDownIcon, SearchIcon } from "@/components/ui/Icon";
 import { useTranslations } from "@/il8n/LanguageProvider";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +18,14 @@ export function SearchInput({
   className,
   defaultValue,
   placeholder,
+  showCatalog = false,
 }: {
   autoFocus?: boolean;
   className?: string;
   defaultValue?: string;
   /** Pass `""` to hide the hint text (used on the home hero). */
   placeholder?: string;
+  showCatalog?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -45,6 +48,15 @@ export function SearchInput({
         className
       )}
     >
+      {showCatalog && (
+        <Link
+          href="/home#categories-nav"
+          className="hidden shrink-0 items-center gap-2 border-r border-border px-4 text-sm font-medium text-ink hover:bg-primary-soft/50 lg:flex"
+        >
+          {t("home.categoriesTitle")}
+          <ChevronDownIcon className="h-4 w-4 text-ink-muted" />
+        </Link>
+      )}
       <div className="flex min-w-0 flex-1 items-center gap-2 pl-3">
         <SearchIcon className="h-4 w-4 shrink-0 text-ink-muted" />
         <input

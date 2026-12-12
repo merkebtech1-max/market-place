@@ -2,49 +2,68 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSavedIds } from "@/features/listings/saved";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import {
   BellIcon,
-  CartIcon,
+  ChatIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
-  PlusCircleIcon,
+  HeartIcon,
+  HelpCircleIcon,
 } from "@/components/ui/Icon";
 import { SearchInput } from "@/features/search/components/SearchInput";
-import { localeShortLabels, locales } from "@/il8n/config";
+import { localeShortLabels, locales, type Locale } from "@/il8n/config";
 import { useLanguage, useTranslations } from "@/il8n/LanguageProvider";
-import { cn } from "@/lib/utils";
+import {
+  getIsAuthenticated,
+  getServerIsAuthenticated,
+  subscribeAuthSession,
+} from "@/lib/auth";
 
-function LanguageSwitcher({ className }: { className?: string }) {
+function LanguageSwitcher() {
   const { locale, setLocale } = useLanguage();
   const t = useTranslations();
 
   return (
-    <div
-      role="group"
-      aria-label={t("header.language")}
-      className={cn(
-        "flex items-center rounded-control border border-border bg-surface p-0.5 text-[11px] font-semibold sm:text-xs",
-        className
-      )}
-    >
-      {locales.map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => setLocale(l)}
-          aria-pressed={locale === l}
-          className={cn(
-            "tap-target rounded-[5px] px-1.5 py-1 transition-colors sm:px-2.5",
-            locale === l ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-          )}
-        >
-          {localeShortLabels[l]}
-        </button>
-      ))}
+    <div className="relative shrink-0">
+      <select
+        value={locale}
+        onChange={(event) => setLocale(event.target.value as Locale)}
+        aria-label={t("header.language")}
+        className="tap-target appearance-none rounded-control bg-transparent py-2 pl-2 pr-7 text-sm font-medium text-ink hover:bg-ink/5 focus:outline-none"
+      >
+        {locales.map((language) => (
+          <option key={language} value={language}>
+            {localeShortLabels[language]}
+          </option>
+        ))}
+      </select>
+      <ChevronDownIcon className="pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
     </div>
+  );
+}
+
+function HeaderIconLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      className="tap-target flex items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-ink/5 hover:text-primary"
+    >
+      {children}
+    </Link>
+  );
+}
+
+function MessagesButton() {
+  const t = useTranslations();
+  return (
+    <HeaderIconLink href="/messages" label={t("nav.messages")}>
+      <ChatIcon className="h-5.5 w-5.5" />
+    </HeaderIconLink>
   );
 }
 
@@ -52,34 +71,27 @@ function NotificationsButton() {
   const t = useTranslations();
 
   return (
-    <Link
-      href="/notifications"
-      aria-label={t("header.notifications")}
-      className="tap-target relative flex items-center justify-center rounded-full text-ink-muted hover:bg-ink/5 hover:text-ink"
-    >
+    <HeaderIconLink href="/notifications" label={t("header.notifications")}>
       <BellIcon className="h-6 w-6" />
-      <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />
-    </Link>
+    </HeaderIconLink>
   );
 }
 
-function CartButton() {
+function SavedButton() {
   const t = useTranslations();
-  const count = useSavedIds().length;
-
   return (
-    <Link
-      href="/saved"
-      aria-label={t("nav.saved")}
-      className="tap-target relative flex items-center justify-center rounded-full text-ink-muted hover:bg-ink/5 hover:text-ink"
-    >
-      <CartIcon className="h-5.5 w-5.5" />
-      {count > 0 && (
-        <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
-          {count}
-        </span>
-      )}
-    </Link>
+    <HeaderIconLink href="/saved" label={t("nav.saved")}>
+      <HeartIcon className="h-5.5 w-5.5" />
+    </HeaderIconLink>
+  );
+}
+
+function SupportButton() {
+  const t = useTranslations();
+  return (
+    <HeaderIconLink href="/support" label={t("account.support")}>
+      <HelpCircleIcon className="h-5.5 w-5.5" />
+    </HeaderIconLink>
   );
 }
 
@@ -87,6 +99,11 @@ export function Header() {
   const t = useTranslations();
   const pathname = usePathname();
   const isHome = pathname === "/home";
+  const isAuthenticated = useSyncExternalStore(
+    subscribeAuthSession,
+    getIsAuthenticated,
+    getServerIsAuthenticated
+  );
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface/95 shadow-elevation-1 backdrop-blur supports-backdrop-filter:bg-surface/90">
@@ -112,20 +129,32 @@ export function Header() {
           <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>
 
-        <SearchInput className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
+        <SearchInput showCatalog className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
 
-        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1.5">
-          <LanguageSwitcher className="hidden sm:flex" />
-          <span className="hidden xs:contents">
-            <NotificationsButton />
-            <CartButton />
-          </span>
-          <ButtonLink href="/sell" size="sm" className="hidden px-2.5 sm:inline-flex sm:px-3 md:inline-flex">
-            <PlusCircleIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">{t("header.sellShort")}</span>
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 lg:gap-1">
+          {isAuthenticated ? (
+            <>
+              <span className="hidden md:contents">
+                <MessagesButton />
+                <NotificationsButton />
+                <SavedButton />
+              </span>
+              <AccountMenu />
+            </>
+          ) : (
+            <ButtonLink href="/sign-in" variant="outline" size="sm" className="hidden md:inline-flex">
+              {t("header.signIn")}
+            </ButtonLink>
+          )}
+
+          <ButtonLink href="/sell" size="sm" className="hidden px-3 sm:inline-flex">
+            {t("header.sellShort")}
           </ButtonLink>
-          <AccountMenu />
-          <LanguageSwitcher className="sm:hidden" />
+
+          <span className="hidden md:contents">
+            <SupportButton />
+          </span>
+          <LanguageSwitcher />
         </div>
       </div>
 

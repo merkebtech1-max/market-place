@@ -26,7 +26,7 @@ export default async function MarketplaceHomePage() {
   return (
     <div className="pb-6 md:pb-10">
       {categories.length > 0 && (
-        <nav aria-label="Marketplace categories" className="border-b border-border bg-surface">
+        <nav id="categories-nav" aria-label="Marketplace categories" className="scroll-mt-16 border-b border-border bg-surface">
           <Container className="flex items-center gap-5">
             <h2 className="hidden shrink-0 text-sm font-semibold text-ink lg:block">
               <T k="home.categoriesTitle" />
