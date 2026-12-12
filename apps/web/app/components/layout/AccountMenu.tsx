@@ -52,7 +52,13 @@ function Row({ href, icon: Icon, label, badge, onNavigate }: { href: string; ico
 }
 
 /** Menu body — shared by the header dropdown and the mobile `/account` page. */
-export function AccountMenuContent({ onNavigate }: { onNavigate?: () => void }) {
+export function AccountMenuContent({
+  onNavigate,
+  hideHeaderDuplicates = false,
+}: {
+  onNavigate?: () => void;
+  hideHeaderDuplicates?: boolean;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -119,12 +125,14 @@ export function AccountMenuContent({ onNavigate }: { onNavigate?: () => void }) 
         <ChevronRightIcon className="h-4 w-4 text-ink-muted" />
       </Link>
       <nav aria-label={t("nav.account")} className="space-y-0.5 p-1.5">
-        {accountItems.map(({ href, key, icon }) => (
+        {accountItems.filter(({ key }) => !hideHeaderDuplicates || !["saved", "messages"].includes(key)).map(({ href, key, icon }) => (
           <Row key={key} href={href} icon={icon} label={t(`account.${key}`)} badge={key === "saved" ? savedCount : undefined} onNavigate={onNavigate} />
         ))}
       </nav>
       <div className="space-y-0.5 border-t border-border p-1.5">
-        <Row href="/support" icon={HelpCircleIcon} label={t("account.support")} onNavigate={onNavigate} />
+        {!hideHeaderDuplicates && (
+          <Row href="/support" icon={HelpCircleIcon} label={t("account.support")} onNavigate={onNavigate} />
+        )}
         <button type="button" onClick={handleSignOut} disabled={isLoggingOut} className={cn(rowClass, "text-danger")}>
           <LogOutIcon className="h-5 w-5 shrink-0" />
           <span className="flex-1 text-left">{t("account.signOut")}</span>
@@ -189,7 +197,7 @@ export function AccountMenu() {
           id="account-menu"
           className="fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-card border border-border bg-surface shadow-elevation-2 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72"
         >
-          <AccountMenuContent onNavigate={() => setOpen(false)} />
+          <AccountMenuContent hideHeaderDuplicates onNavigate={() => setOpen(false)} />
         </div>
       )}
     </div>
