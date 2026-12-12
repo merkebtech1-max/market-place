@@ -34,7 +34,7 @@ export default async function MarketplaceHomePage() {
           priority
           quality={90}
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-[center_15%]"
         />
         <div className="absolute inset-0 bg-ink/55" aria-hidden />
         <Container className="relative flex min-h-[16rem] flex-col items-center justify-center gap-3 px-2 py-10 text-center xs:min-h-[20rem] sm:min-h-[26rem] sm:gap-5 sm:py-16 md:min-h-[28rem]">

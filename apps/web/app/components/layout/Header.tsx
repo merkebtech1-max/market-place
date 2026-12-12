@@ -9,9 +9,7 @@ import { AccountMenu } from "@/components/layout/AccountMenu";
 import {
   BellIcon,
   CartIcon,
-  ChevronDownIcon,
   ChevronLeftIcon,
-  MapPinIcon,
   PlusCircleIcon,
 } from "@/components/ui/Icon";
 import { SearchInput } from "@/features/search/components/SearchInput";
@@ -85,23 +83,6 @@ function CartButton() {
   );
 }
 
-function LocationIndicator() {
-  const { locale } = useLanguage();
-  // Placeholder until the buyer's saved sub-city (SRS §3.3 FR-D4) is wired up.
-  const label = locale === "am" ? "ቦሌ፣ አዲስ አበባ" : "Bole, Addis Ababa";
-
-  return (
-    <button
-      type="button"
-      className="hidden shrink-0 items-center gap-1 rounded-control px-2 py-1.5 text-sm font-medium text-ink hover:bg-ink/5 md:flex"
-    >
-      <MapPinIcon className="h-4 w-4 shrink-0 text-primary" />
-      <span className="max-w-[8rem] truncate">{label}</span>
-      <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-    </button>
-  );
-}
-
 export function Header() {
   const t = useTranslations();
   const pathname = usePathname();
@@ -130,8 +111,6 @@ export function Header() {
           />
           <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>
-
-        <LocationIndicator />
 
         <SearchInput className="hidden min-w-0 flex-1 md:flex md:max-w-65 lg:max-w-sm" />
 
