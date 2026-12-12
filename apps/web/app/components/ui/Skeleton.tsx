@@ -14,12 +14,12 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
 
 export function ListingCardSkeleton() {
   return (
-    <div className="flex flex-col overflow-hidden rounded-card border border-border bg-surface">
-      <Skeleton className="aspect-square w-full rounded-none" />
-      <div className="space-y-2 p-3">
+    <div className="flex flex-col overflow-hidden">
+      <Skeleton className="aspect-3/5 w-full" />
+      <div className="space-y-2 px-1 py-2.5">
         <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="h-5 w-1/2" />
         <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="h-5 w-1/2" />
       </div>
     </div>
   );
@@ -27,7 +27,7 @@ export function ListingCardSkeleton() {
 
 export function ListingGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
       {Array.from({ length: count }).map((_, i) => (
         <ListingCardSkeleton key={i} />
       ))}

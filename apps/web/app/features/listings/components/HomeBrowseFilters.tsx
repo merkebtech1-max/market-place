@@ -94,7 +94,7 @@ export function HomeBrowseFilters({
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-2 xs:gap-3 sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {filtered.map((listing, i) => (
               <ListingCard key={listing.id} listing={listing} priority={i < 4} />
             ))}

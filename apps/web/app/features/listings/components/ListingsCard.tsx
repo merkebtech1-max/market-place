@@ -3,11 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Badge, type BadgeProps } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/Button";
-import { HeartIcon, MapPinIcon } from "@/components/ui/Icon";
+import { HeartIcon } from "@/components/ui/Icon";
 import { useLanguage, useTranslations } from "@/il8n/LanguageProvider";
 import { ApiError } from "@/lib/api";
-import { cn, formatETB, formatRelativeTime, listingHref } from "@/lib/utils";
+import { cn, formatETB, listingHref } from "@/lib/utils";
 import { useSaved } from "../saved";
 import type { Listing } from "../types";
 
@@ -73,46 +72,40 @@ export function ListingCard({
 
   if (variant === "list") {
     return (
-      <article className="group flex min-w-0 gap-2 rounded-card border border-border bg-surface p-2 transition-shadow hover:shadow-elevation-2 sm:gap-3 sm:p-2.5">
-        <Link href={href} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-control bg-ink/5 sm:h-28 sm:w-28">
-          {cover && (
-            <Image
-              src={cover.url}
-              alt={listing.title}
-              fill
-              sizes="112px"
-              className="object-contain"
-            />
-          )}
-          <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
-            <PromotionBadge listing={listing} />
+      <article className="group relative min-w-0">
+        <Link href={href} className="flex min-w-0 gap-3 rounded-control hover:bg-ink/3">
+          <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-control bg-ink/5 sm:h-36 sm:w-28">
+            {cover && (
+              <Image
+                src={cover.url}
+                alt={listing.title}
+                fill
+                sizes="112px"
+                className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+            )}
+            <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
+              <PromotionBadge listing={listing} />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pr-12">
+            <h3 className="line-clamp-2 text-sm font-medium text-ink group-hover:text-primary">
+              {listing.title}
+            </h3>
+            <p className="truncate text-xs text-ink-muted">
+              {t(`condition.${listing.condition}`)} · {listing.subcity}
+            </p>
+            <p className="text-base font-semibold text-primary">{formatETB(listing.priceCents, locale)}</p>
           </div>
         </Link>
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-          <Link href={href} className="line-clamp-2 text-sm font-medium text-ink hover:text-primary">
-            {listing.title}
-          </Link>
-          <p className="text-base font-semibold text-primary">{formatETB(listing.priceCents, locale)}</p>
-          <p className="flex items-center gap-1 text-xs text-ink-muted">
-            <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
-              {listing.subcity}, {listing.city}
-            </span>
-            <span aria-hidden>·</span>
-            <span className="shrink-0">{formatRelativeTime(listing.publishedAt, locale)}</span>
-          </p>
-          <ButtonLink href={href} size="sm" className="mt-1 w-fit px-2 text-xs sm:px-3 sm:text-sm">
-            {t("common.viewDetails")}
-          </ButtonLink>
-        </div>
-        <SaveButton listing={listing} className="h-9 w-9 self-start" />
+        <SaveButton listing={listing} className="absolute right-1 top-1 h-10 w-10" />
       </article>
     );
   }
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-card border border-border bg-surface transition-shadow hover:shadow-elevation-2">
-      <div className="relative aspect-4/3 w-full overflow-hidden bg-ink/5">
+    <article className="group relative min-w-0">
+      <div className="relative aspect-3/5 w-full overflow-hidden rounded-control bg-ink/5">
         <Link href={href} className="absolute inset-0">
           {cover && (
             <Image
@@ -122,7 +115,7 @@ export function ListingCard({
               priority={priority}
               quality={90}
               sizes="(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw"
-              className="object-contain"
+              className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
           )}
         </Link>
@@ -130,23 +123,21 @@ export function ListingCard({
           <PromotionBadge listing={listing} />
           {listing.acceptsSwap && <Badge variant="swap">{t("badges.swap")}</Badge>}
         </div>
-        <SaveButton listing={listing} className="absolute right-2 top-2 z-10 h-9 w-9" />
+        <SaveButton listing={listing} className="absolute bottom-2 right-2 z-10 h-10 w-10" />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 p-2 sm:p-3">
-        <Link href={href} className="line-clamp-2 text-xs text-ink hover:text-primary sm:min-h-10 sm:text-sm">
-          {listing.title}
-        </Link>
-        <p className="text-sm font-semibold text-primary sm:text-base">{formatETB(listing.priceCents, locale)}</p>
-        <p className="flex items-center gap-1 text-[11px] text-ink-muted sm:text-xs">
-          <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{listing.subcity}</span>
-          <span aria-hidden>·</span>
-          <span className="shrink-0">{formatRelativeTime(listing.publishedAt, locale)}</span>
-        </p>
-        <ButtonLink href={href} size="sm" className="mt-2 w-full px-2 text-xs sm:text-sm">
-          {t("common.viewDetails")}
-        </ButtonLink>
-      </div>
+      <Link href={href} className="block min-w-0">
+        <div className="min-w-0 space-y-0.5 px-1 pb-2 pt-2.5">
+          <h3 className="truncate text-sm font-medium text-ink group-hover:text-primary">
+            {listing.title}
+          </h3>
+          <p className="truncate text-xs text-ink-muted">
+            {t(`condition.${listing.condition}`)} · {listing.subcity}
+          </p>
+          <p className="pt-1 text-sm font-semibold text-primary sm:text-base">
+            {formatETB(listing.priceCents, locale)}
+          </p>
+        </div>
+      </Link>
     </article>
   );
 }

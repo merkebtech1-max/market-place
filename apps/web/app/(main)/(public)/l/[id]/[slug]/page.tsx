@@ -143,7 +143,7 @@ export default async function ListingDetailPage({ params }: DetailPageProps) {
                 {nearbyLabel}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 xs:gap-3 sm:grid-cols-3 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
               {nearby.map((l) => (
                 <ListingCard key={l.id} listing={l} />
               ))}
