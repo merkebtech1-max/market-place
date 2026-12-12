@@ -89,8 +89,8 @@ export function Header() {
   const isHome = pathname === "/home";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur supports-backdrop-filter:bg-surface/80">
-      <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center gap-1 px-3 sm:gap-2.5 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 shadow-elevation-1 backdrop-blur supports-backdrop-filter:bg-surface/90">
+      <div className="mx-auto flex h-16 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
         {!isHome && (
           <Link
             href="/home"
@@ -112,7 +112,7 @@ export function Header() {
           <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>
 
-        <SearchInput className="hidden min-w-0 flex-1 md:flex md:max-w-65 lg:max-w-sm" />
+        <SearchInput className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
 
         <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1.5">
           <LanguageSwitcher className="hidden sm:flex" />

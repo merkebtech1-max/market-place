@@ -25,8 +25,21 @@ export default async function MarketplaceHomePage() {
 
   return (
     <div className="pb-6 md:pb-10">
+      {categories.length > 0 && (
+        <nav aria-label="Marketplace categories" className="border-b border-border bg-surface">
+          <Container className="flex items-center gap-5">
+            <h2 className="hidden shrink-0 text-sm font-semibold text-ink lg:block">
+              <T k="home.categoriesTitle" />
+            </h2>
+            <div className="min-w-0 flex-1">
+              <CategoryRail categories={categories} />
+            </div>
+          </Container>
+        </nav>
+      )}
+
       {/* Hero */}
-      <section className="relative isolate overflow-hidden border-b border-border">
+      <section className="relative isolate overflow-hidden border-b border-border bg-ink">
         <Image
           src="/hero.png"
           alt=""
@@ -34,20 +47,22 @@ export default async function MarketplaceHomePage() {
           priority
           quality={90}
           sizes="100vw"
-          className="object-cover object-[center_15%]"
+          className="object-cover object-[62%_15%]"
         />
-        <div className="absolute inset-0 bg-ink/55" aria-hidden />
-        <Container className="relative flex min-h-[16rem] flex-col items-center justify-center gap-3 px-2 py-10 text-center xs:min-h-[20rem] sm:min-h-[26rem] sm:gap-5 sm:py-16 md:min-h-[28rem]">
-          <h1 className="max-w-xl text-xl font-bold leading-tight text-white drop-shadow-sm xs:text-2xl sm:text-3xl">
-            <T k="home.heroTitle" />
-          </h1>
-          <p className="max-w-md text-sm text-white/90 sm:text-base">
-            <T k="home.heroSubtitle" />
-          </p>
-          <ButtonLink href="/search" size="lg" className="w-full max-w-xs sm:w-auto sm:min-w-56">
-            <SearchIcon className="h-5 w-5" />
-            <T k="nav.search" />
-          </ButtonLink>
+        <div className="absolute inset-0 bg-linear-to-r from-ink/30 via-transparent to-transparent" aria-hidden />
+        <Container className="relative flex min-h-[24rem] items-end px-3 py-5 xs:min-h-[27rem] xs:px-4 sm:min-h-[32rem] sm:items-center sm:px-6 sm:py-10 md:min-h-[34rem]">
+          <div className="w-full rounded-sheet bg-surface p-6 shadow-elevation-2 xs:max-w-sm sm:p-8 md:max-w-md md:p-10">
+            <h1 className="text-3xl font-bold leading-tight text-ink sm:text-4xl md:text-5xl">
+              <T k="home.heroTitle" />
+            </h1>
+            <p className="mt-4 max-w-sm text-sm leading-6 text-ink-muted sm:text-base">
+              <T k="home.heroSubtitle" />
+            </p>
+            <ButtonLink href="/search" size="lg" className="mt-7 w-full sm:max-w-xs">
+              <SearchIcon className="h-5 w-5" />
+              <T k="nav.search" />
+            </ButtonLink>
+          </div>
         </Container>
       </section>
 
@@ -65,13 +80,6 @@ export default async function MarketplaceHomePage() {
             <PromotedRail listings={promoted} />
           </section>
         )}
-
-        <section aria-labelledby="categories-heading">
-          <h2 id="categories-heading" className="mb-3 text-lg font-semibold text-ink">
-            <T k="home.categoriesTitle" />
-          </h2>
-          <CategoryRail categories={categories} />
-        </section>
 
         <HomeBrowseFilters
           listings={listings}

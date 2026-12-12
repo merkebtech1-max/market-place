@@ -41,7 +41,7 @@ export function SearchInput({
       onSubmit={handleSubmit}
       role="search"
       className={cn(
-        "flex h-11 items-stretch overflow-hidden rounded-control border border-border bg-surface transition-colors focus-within:border-primary",
+        "flex h-11 items-stretch overflow-hidden rounded-control border border-transparent bg-paper transition-colors focus-within:border-primary focus-within:bg-surface",
         className
       )}
     >
@@ -60,7 +60,7 @@ export function SearchInput({
       </div>
       <button
         type="submit"
-        className="tap-target flex shrink-0 items-center gap-1.5 bg-primary px-3.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover sm:px-4"
+        className="tap-target flex shrink-0 items-center gap-1.5 border-l border-border bg-surface px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft sm:px-5"
       >
         <SearchIcon className="h-4 w-4 sm:hidden" />
         <span className="hidden sm:inline">{t("nav.search")}</span>
