@@ -63,75 +63,31 @@ export default async function ListingDetailPage({ params }: DetailPageProps) {
   const nearbyLabel = `${listing.subcity}, ${listing.city}`;
 
   return (
-    <Container className="py-4 sm:py-6">
-      <div className="grid grid-cols-2 items-start gap-3 sm:gap-6">
+    <Container className="py-3 sm:py-5">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
         <ListingGallery images={listing.images} title={listing.title} />
-        <ListingSummary listing={listing} />
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          <ListingSummary listing={listing} />
+
+          <section className="flex items-start gap-3 rounded-control border border-border bg-surface p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+              <ShieldIcon className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-ink">
+                <T k="listing.safetyTitle" />
+              </p>
+              <p className="text-sm leading-5 text-ink-muted">
+                <T k="listing.safetyBody" />
+              </p>
+            </div>
+          </section>
+
+          <SellerHeader seller={listing.seller} variant="full" />
+        </aside>
       </div>
 
-      <div className="mt-6 space-y-6 md:mt-8">
-
-        <section aria-labelledby="description-heading" className="space-y-2">
-          <h2 id="description-heading" className="text-base font-semibold text-ink">
-            <T k="listing.description" />
-          </h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-ink-muted">{listing.description}</p>
-        </section>
-
-        <section aria-labelledby="details-heading" className="space-y-2">
-          <h2 id="details-heading" className="text-base font-semibold text-ink">
-            <T k="listing.details" />
-          </h2>
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-card border border-border p-3 xs:grid-cols-2 sm:grid-cols-3 sm:p-4">
-            <div>
-              <dt className="text-xs text-ink-muted">
-                <T k="listing.category" />
-              </dt>
-              <dd className="text-sm font-medium text-ink">{listing.categoryName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-muted">
-                <T k="listing.condition" />
-              </dt>
-              <dd className="text-sm font-medium text-ink">
-                <T k={`condition.${listing.condition}`} />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-muted">
-                <T k="listing.location" />
-              </dt>
-              <dd className="text-sm font-medium text-ink">
-                {listing.subcity}, {listing.city}
-                {listing.landmark ? ` · ${listing.landmark}` : ""}
-              </dd>
-            </div>
-            {listing.attributes &&
-              Object.entries(listing.attributes).map(([key, val]) => (
-                <div key={key}>
-                  <dt className="text-xs text-ink-muted">{key}</dt>
-                  <dd className="text-sm font-medium text-ink">{val}</dd>
-                </div>
-              ))}
-          </dl>
-        </section>
-
-        <section className="flex items-start gap-3 rounded-card border border-border bg-primary-soft/40 p-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white">
-            <ShieldIcon className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-ink">
-              <T k="listing.safetyTitle" />
-            </p>
-            <p className="text-sm text-ink-muted">
-              <T k="listing.safetyBody" />
-            </p>
-          </div>
-        </section>
-
-        <SellerHeader seller={listing.seller} variant="full" />
-
+      <div className="mt-8 space-y-6">
         {nearby.length > 0 && (
           <section aria-labelledby="nearby-heading" className="border-t border-border pt-6">
             <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
@@ -157,8 +113,24 @@ export default async function ListingDetailPage({ params }: DetailPageProps) {
 
 function ListingSummary({ listing, className }: { listing: Listing; className?: string }) {
   return (
-    <div className={cn("min-w-0 space-y-3 rounded-card border border-border bg-surface p-2.5 shadow-elevation-1 sm:space-y-4 sm:p-4", className)}>
-      <div className="flex flex-wrap gap-1.5">
+    <div className={cn("min-w-0 rounded-control border border-border bg-surface p-4 sm:p-5", className)}>
+      <h1 className="text-xl font-semibold text-ink sm:text-2xl">{listing.title}</h1>
+      <p className="mt-1 text-sm text-ink-muted">
+        {listing.categoryName} · {listing.subcity}, {listing.city} · <T k="listing.postedOn" vars={{ date: formatDate(listing.publishedAt) }} />
+      </p>
+
+      <div className="mt-5 flex items-baseline gap-2">
+        <p className="text-xl font-semibold text-primary sm:text-2xl">
+          <Price cents={listing.priceCents} />
+        </p>
+        {listing.isNegotiable && (
+          <span className="text-sm text-ink-muted">
+            · <T k="common.negotiable" />
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {listing.status === "reserved" && (
           <Badge variant="reserved">
             <T k="badges.reserved" />
@@ -181,36 +153,39 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
         )}
       </div>
 
-      <h1 className="text-base font-semibold text-ink sm:text-xl">{listing.title}</h1>
+      <dl className="mt-4 space-y-2 border-y border-border py-4 text-sm">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+          <dt className="text-ink-muted"><T k="listing.category" /></dt>
+          <dd className="font-medium text-ink">{listing.categoryName}</dd>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+          <dt className="text-ink-muted"><T k="listing.condition" /></dt>
+          <dd className="font-medium text-ink"><T k={`condition.${listing.condition}`} /></dd>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+          <dt className="text-ink-muted"><T k="listing.location" /></dt>
+          <dd className="font-medium text-ink">
+            {listing.subcity}, {listing.city}{listing.landmark ? ` · ${listing.landmark}` : ""}
+          </dd>
+        </div>
+        {listing.attributes && Object.entries(listing.attributes).map(([key, value]) => (
+          <div key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+            <dt className="text-ink-muted">{key}</dt>
+            <dd className="font-medium text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="flex items-baseline gap-2">
-        <p className="text-xl font-bold text-primary sm:text-2xl">
-          <Price cents={listing.priceCents} />
-        </p>
-        {listing.isNegotiable && (
-          <span className="text-sm text-ink-muted">
-            · <T k="common.negotiable" />
-          </span>
-        )}
+      <p className="whitespace-pre-line border-b border-border py-4 text-sm leading-6 text-ink-muted">
+        {listing.description}
+      </p>
+
+      <div className="mt-4">
+        <ListingActions listingId={listing.id} available={listing.status === "active"} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
-        <span className="flex items-center gap-1">
-          <MapPinIcon className="h-4 w-4" />
-          {listing.subcity}, {listing.city}
-          {listing.landmark ? ` · ${listing.landmark}` : ""}
-        </span>
-        <span>
-          <T k="listing.postedOn" vars={{ date: formatDate(listing.publishedAt) }} />
-        </span>
-      </div>
-
-      <ListingActions listingId={listing.id} available={listing.status === "active"} />
-
-      <ReportListingButton listingId={listing.id} />
-
-      <div className="border-t border-border pt-4">
-        <SellerHeader seller={listing.seller} />
+      <div className="mt-3">
+        <ReportListingButton listingId={listing.id} />
       </div>
     </div>
   );
