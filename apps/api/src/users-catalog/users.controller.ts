@@ -8,6 +8,7 @@ import { GetBlockedUsersService, type BlockedUserSummary } from './services/get-
 import { CreateReportDto } from './dto/create-report.dto.js';
 import { CreateReportService, type ReportResponse } from './services/create-report.service.js';
 import { Body } from '@nestjs/common';
+import { GetPublicProfileService } from './services/get-public-profile.service.js';
 
 @Controller('users')
 export class UsersController {
@@ -18,6 +19,7 @@ export class UsersController {
     private readonly unblockUserService: UnblockUserService,
     private readonly getBlockedUsersService: GetBlockedUsersService,
     private readonly createReportService: CreateReportService,
+    private readonly getPublicProfileService: GetPublicProfileService,
   ) {}
 
   @Post('block/:userId')
@@ -61,6 +63,12 @@ export class UsersController {
     this.logger.log(`[REQUEST] POST /users/reports - userId=${user.sub}, targetType=${dto.targetType}, targetId=${dto.targetId}`);
     const data = await this.createReportService.createReport(user.sub, dto);
     this.logger.log(`[RESPONSE] POST /users/reports - reportId=${data.id}`);
+    return { success: true, data };
+  }
+
+  @Get(':userId')
+  async getPublicProfile(@Param('userId') userId: string) {
+    const data = await this.getPublicProfileService.get(userId);
     return { success: true, data };
   }
 }

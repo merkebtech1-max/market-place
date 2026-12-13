@@ -6,11 +6,12 @@ import { UnblockUserService } from './services/unblock-user.service.js';
 import { GetBlockedUsersService } from './services/get-blocked-users.service.js';
 import { BlockCheckService } from './services/block-check.service.js';
 import { CreateReportService } from './services/create-report.service.js';
+import { GetPublicProfileService } from './services/get-public-profile.service.js';
 
 @Module({
   imports: [AuthModule],
   controllers: [UsersController],
-  providers: [BlockUserService, UnblockUserService, GetBlockedUsersService, BlockCheckService, CreateReportService],
+  providers: [BlockUserService, UnblockUserService, GetBlockedUsersService, BlockCheckService, CreateReportService, GetPublicProfileService],
   exports: [BlockCheckService],
 })
 export class UsersCatalogModule {}

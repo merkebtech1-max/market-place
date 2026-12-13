@@ -13,18 +13,19 @@ export function SellerHeader({
   variant?: "compact" | "full";
 }) {
   return (
-    <div className={variant === "full" ? "flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4" : "flex items-center gap-3"}>
+    <Link
+      href={`/u/${seller.handle}`}
+      className={variant === "full" ? "flex flex-col items-start gap-3 rounded-control hover:bg-ink/[0.025] sm:flex-row sm:items-center sm:gap-4" : "flex items-center gap-3 rounded-control hover:bg-ink/[0.025]"}
+    >
       <Avatar name={seller.displayName} src={seller.avatarUrl} size={variant === "full" ? "lg" : "md"} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Link href={`/u/${seller.handle}`} className="truncate font-semibold text-ink hover:underline">
-            {seller.displayName}
-          </Link>
+          <span className="truncate font-semibold text-ink">{seller.displayName}</span>
           {seller.isVerified && <Badge variant="primary">Verified</Badge>}
           {seller.isPremium && <Badge variant="featured">Premium</Badge>}
         </div>
         <RatingStars value={seller.ratingAvg} count={seller.ratingCount} />
       </div>
-    </div>
+    </Link>
   );
 }
