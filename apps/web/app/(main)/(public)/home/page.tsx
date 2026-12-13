@@ -5,7 +5,7 @@ import { CategoryRail } from "@/features/catalog/components/CategoryCard";
 import { HomeBrowseFilters } from "@/features/listings/components/HomeBrowseFilters";
 import { SearchIcon } from "@/components/ui/Icon";
 import { T } from "@/il8n/T";
-import { getCategories, getListings } from "@/features/listings/api";
+import { getListings } from "@/features/listings/api";
 
 // Revalidate the feed periodically rather than on every request (SRS §6: SSR + ISR).
 export const revalidate = 60;
@@ -15,25 +15,18 @@ const HOME_CITY = "Addis Ababa";
 
 /** The functional marketplace home (SRS §6 `/`) — feed, categories, search. Reached via the splash's Get Started button and every in-app "Home" link. */
 export default async function MarketplaceHomePage() {
-  const [{ listings }, categories] = await Promise.all([
-    getListings().catch(() => ({ listings: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } })),
-    getCategories().catch(() => []),
-  ]);
+  const { listings } = await getListings().catch(() => ({
+    listings: [],
+    meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+  }));
 
   return (
     <div className="pb-6 md:pb-10">
-      {categories.length > 0 && (
-        <nav id="categories-nav" aria-label="Marketplace categories" className="scroll-mt-16 border-b border-border bg-surface">
-          <Container className="flex items-center gap-5">
-            <h2 className="hidden shrink-0 text-sm font-semibold text-ink lg:block">
-              <T k="home.categoriesTitle" />
-            </h2>
-            <div className="min-w-0 flex-1">
-              <CategoryRail categories={categories} />
-            </div>
-          </Container>
-        </nav>
-      )}
+      <nav id="categories-nav" aria-label="Marketplace categories" className="scroll-mt-16 border-b border-border/70 bg-surface">
+        <Container className="px-0 sm:px-4">
+          <CategoryRail />
+        </Container>
+      </nav>
 
       {/* Hero */}
       <section className="relative isolate overflow-hidden border-b border-border bg-ink">
