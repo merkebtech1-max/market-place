@@ -19,11 +19,12 @@ export default async function MarketplaceHomePage() {
 
   return (
     <div className="pb-6 md:pb-10">
-      <nav id="categories-nav" aria-label="Marketplace categories" className="sticky top-[94px] z-20 scroll-mt-16 border-b border-border/70 bg-surface md:static">
+      <nav id="categories-nav" aria-label="Marketplace categories" className="fixed inset-x-0 top-[94px] z-20 scroll-mt-16 border-b border-border/70 bg-surface md:static">
         <Container className="px-0 sm:px-4">
           <CategoryRail />
         </Container>
       </nav>
+      <div className="h-[45px] md:hidden" aria-hidden />
 
       <HomeHero />
 
