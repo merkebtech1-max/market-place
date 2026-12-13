@@ -131,7 +131,7 @@ export function Header() {
 
         <SearchInput showCatalog className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
 
-        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 lg:gap-1">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 lg:gap-2">
           {isAuthenticated ? (
             <>
               <span className="hidden md:contents">
@@ -142,13 +142,22 @@ export function Header() {
               <AccountMenu />
             </>
           ) : (
-            <ButtonLink href="/sign-in" variant="outline" size="sm" className="hidden md:inline-flex">
-              {t("header.signIn")}
+            <ButtonLink
+              href="/sign-in"
+              variant="outline"
+              size="sm"
+              className="hidden h-9 min-h-9 rounded-[7px] border-primary/75 bg-white px-3.5 text-[13px] font-normal text-primary shadow-none hover:bg-primary-soft/25 md:inline-flex"
+            >
+              {t("header.signUpOrLogIn")}
             </ButtonLink>
           )}
 
-          <ButtonLink href="/sell" size="sm" className="hidden px-3 sm:inline-flex">
-            {t("header.sellShort")}
+          <ButtonLink
+            href="/sell"
+            size="sm"
+            className="hidden h-9 min-h-9 rounded-[7px] bg-[#007782] px-3.5 text-[13px] font-semibold shadow-none hover:bg-[#006a74] sm:inline-flex"
+          >
+            {t("header.sellNow")}
           </ButtonLink>
 
           <span className="hidden md:contents">

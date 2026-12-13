@@ -14,8 +14,10 @@
     "searchPlaceholder": "ስልክ፣ የቤት ዕቃ፣ ልብስ ይፈልጉ...",
     "language": "ቋንቋ",
     "signIn": "ግባ",
+    "signUpOrLogIn": "ይመዝገቡ | ይግቡ",
     "sellItem": "እቃ ሽጥ",
     "sellShort": "ሽጥ",
+    "sellNow": "አሁን ይሽጡ",
     "notifications": "ማሳወቂያዎች",
     "logout": "ውጣ"
   },

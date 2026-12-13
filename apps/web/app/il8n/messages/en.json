@@ -14,8 +14,10 @@
     "searchPlaceholder": "Search for phones, furniture, clothes...",
     "language": "Language",
     "signIn": "Sign in",
+    "signUpOrLogIn": "Sign up | Log in",
     "sellItem": "Sell an item",
     "sellShort": "Sell",
+    "sellNow": "Sell now",
     "notifications": "Notifications",
     "logout": "Log out"
   },
