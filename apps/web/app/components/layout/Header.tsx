@@ -254,19 +254,19 @@ export function Header() {
             </div>
           </div>
 
-          {!isAuthenticated && (
-            <div className="space-y-2 border-b border-border p-3">
-              <ButtonLink href="/sell" fullWidth className="h-10 min-h-10 rounded-[7px] bg-[#007782] text-sm font-semibold">
-                {t("header.sellNow")}
-              </ButtonLink>
+          <div className="space-y-2 border-b border-border p-3">
+            <ButtonLink href="/sell" fullWidth className="h-10 min-h-10 rounded-[7px] bg-[#007782] text-sm font-semibold">
+              {t("header.sellNow")}
+            </ButtonLink>
+            {!isAuthenticated && (
               <ButtonLink href="/sign-in" variant="outline" fullWidth className="h-10 min-h-10 rounded-[7px] border-primary/70 text-sm text-primary">
                 {t("header.signUpOrLogIn")}
               </ButtonLink>
-              <Link href="/support" className="flex h-10 items-center justify-center text-sm font-medium text-primary">
-                Visit our Help Center
-              </Link>
-            </div>
-          )}
+            )}
+            <Link href="/support" className="flex h-10 items-center justify-center text-sm font-medium text-primary">
+              Visit our Help Center
+            </Link>
+          </div>
 
           <nav aria-label="Mobile categories" className="pt-8">
             <p className="px-3 pb-3 text-xs text-ink-muted">Categories</p>
