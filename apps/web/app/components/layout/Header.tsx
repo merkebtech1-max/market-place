@@ -140,7 +140,7 @@ export function Header() {
   }, [mobileMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 shadow-elevation-1 backdrop-blur supports-backdrop-filter:bg-surface/90">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface shadow-elevation-1">
       <div className="flex h-12 items-center justify-between px-2 md:hidden">
         <Link href="/home" aria-label={t("nav.home")} className="flex items-center text-primary">
           <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
@@ -221,7 +221,7 @@ export function Header() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[70] overflow-y-auto bg-surface md:hidden">
+        <div className="fixed inset-0 z-[70] h-dvh w-screen overflow-y-auto overscroll-contain bg-surface md:hidden">
           <div className="flex h-12 items-center justify-between border-b border-border px-2">
             <Link href="/home" onClick={() => setMobileMenuOpen(false)} aria-label={t("nav.home")}>
               <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
