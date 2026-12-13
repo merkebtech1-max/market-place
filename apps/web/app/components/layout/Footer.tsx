@@ -25,11 +25,11 @@ export function Footer() {
         <div className="space-y-2">
           <div className="flex items-center gap-2 font-bold">
             <Image
-              src="/image/logo.jpg"
+              src="/image/logo.png"
               alt=""
               width={32}
               height={32}
-              className="shrink-0 rounded-control object-cover"
+              className="shrink-0 object-contain"
             />
             <span className="min-w-0">{t("brand.name")}</span>
           </div>

@@ -5,7 +5,14 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbfaf7",
-  "theme_color": "#3730a3",
+  "theme_color": "#006d77",
   "lang": "am",
-  "icons": []
+  "icons": [
+    {
+      "src": "/image/logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

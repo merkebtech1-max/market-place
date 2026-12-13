@@ -120,11 +120,11 @@ export function Header() {
 
         <Link href="/home" className="flex min-w-0 shrink-0 items-center gap-2 font-bold text-primary">
           <Image
-            src="/image/logo.jpg"
+            src="/image/logo.png"
             alt={t("brand.name")}
             width={30}
             height={30}
-            className="rounded-control object-cover"
+            className="object-contain"
           />
           <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>

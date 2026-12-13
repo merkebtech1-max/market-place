@@ -73,7 +73,7 @@ const categoryVisuals: Record<string, Pick<Category, "icon" | "imageUrl">> = {
 };
 
 function assetUrl(storageKey: string | null | undefined): string {
-  if (!storageKey) return "/image/logo.jpg";
+  if (!storageKey) return "/image/logo.png";
   if (storageKey.startsWith("http://") || storageKey.startsWith("https://") || storageKey.startsWith("/")) {
     return storageKey;
   }
@@ -194,7 +194,7 @@ export async function getCategories(): Promise<Category[]> {
     nameEn: category.nameEn,
     nameAm: category.nameAm,
     icon: categoryVisuals[category.slug]?.icon ?? "📦",
-    imageUrl: categoryVisuals[category.slug]?.imageUrl ?? "/image/logo.jpg",
+    imageUrl: categoryVisuals[category.slug]?.imageUrl ?? "/image/logo.png",
     listingCount: 0,
   }));
 }
