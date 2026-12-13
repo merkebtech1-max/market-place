@@ -187,7 +187,7 @@ export function Header() {
           <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>
 
-        <SearchInput showCatalog className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
+        <SearchInput className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
 
         <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 lg:gap-2">
           {isAuthenticated ? (
@@ -226,7 +226,7 @@ export function Header() {
       </div>
 
       <div className="px-2 pb-1.5 md:hidden">
-        <SearchInput showCatalog mobileHeader placeholder={locale === "am" ? "እቃዎችን ይፈልጉ" : "Search for items"} />
+        <SearchInput mobileHeader placeholder={locale === "am" ? "እቃዎችን ይፈልጉ" : "Search for items"} />
       </div>
 
       {mobileMenuOpen && (
