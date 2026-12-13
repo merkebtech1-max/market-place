@@ -10,7 +10,7 @@ import { Price } from "@/features/listings/components/Price";
 import { SellerHeader } from "@/features/profiles/components/SellerHeader";
 import { T } from "@/il8n/T";
 import { getListing, getListings } from "@/features/listings/api";
-import { cn, formatETB, listingHref } from "@/lib/utils";
+import { cn, formatETB, formatRelativeTime, listingHref } from "@/lib/utils";
 import type { Listing } from "@/features/listings/types";
 
 type DetailPageProps = {
@@ -111,6 +111,9 @@ export default async function ListingDetailPage({ params }: DetailPageProps) {
 }
 
 function ListingSummary({ listing, className }: { listing: Listing; className?: string }) {
+  const isFashion = listing.categoryName.toLowerCase().includes("fashion") || Boolean(
+    listing.attributes?.brand || listing.attributes?.size || listing.attributes?.color
+  );
   return (
     <div className={cn("min-w-0 rounded-control border border-border bg-surface p-4 sm:p-5", className)}>
       <h1 className="text-xl font-semibold text-ink sm:text-2xl">{listing.title}</h1>
@@ -153,26 +156,24 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
       </div>
 
       <dl className="mt-4 space-y-2 border-y border-border py-4 text-sm">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
-          <dt className="text-ink-muted"><T k="listing.category" /></dt>
-          <dd className="font-medium text-ink">{listing.categoryName}</dd>
-        </div>
+        {isFashion ? (
+          <>
+            <DetailRow label="Brand" value={listing.attributes?.brand || "—"} />
+            <DetailRow label="Size" value={listing.attributes?.size || "—"} />
+          </>
+        ) : (
+          <DetailRow label="Category" value={listing.categoryName} />
+        )}
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
           <dt className="text-ink-muted"><T k="listing.condition" /></dt>
           <dd className="font-medium text-ink"><T k={`condition.${listing.condition}`} /></dd>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
-          <dt className="text-ink-muted"><T k="listing.location" /></dt>
-          <dd className="font-medium text-ink">
-            {listing.subcity}, {listing.city}{listing.landmark ? ` · ${listing.landmark}` : ""}
-          </dd>
-        </div>
-        {listing.attributes && Object.entries(listing.attributes).map(([key, value]) => (
-          <div key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
-            <dt className="text-ink-muted">{key}</dt>
-            <dd className="font-medium text-ink">{value}</dd>
-          </div>
-        ))}
+        {isFashion ? (
+          <DetailRow label="Color" value={listing.attributes?.color || "—"} />
+        ) : (
+          <DetailRow label="Location" value={`${listing.subcity}, ${listing.city}${listing.landmark ? ` · ${listing.landmark}` : ""}`} />
+        )}
+        <DetailRow label="Uploaded" value={formatRelativeTime(listing.publishedAt)} />
       </dl>
 
       <p className="whitespace-pre-line border-b border-border py-4 text-sm leading-6 text-ink-muted">
@@ -185,6 +186,15 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
 
       <div className="mt-3">
       </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className="font-medium text-ink">{value}</dd>
     </div>
   );
 }

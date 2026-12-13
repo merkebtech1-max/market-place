@@ -41,6 +41,9 @@ type SellDraft = {
   isNegotiable: boolean;
   acceptsSwap: boolean;
   condition: ListingCondition | "";
+  brand: string;
+  size: string;
+  color: string;
   city: string;
   subcity: string;
   landmark: string;
@@ -55,6 +58,9 @@ const emptyDraft: SellDraft = {
   isNegotiable: true,
   acceptsSwap: false,
   condition: "",
+  brand: "",
+  size: "",
+  color: "",
   city: "",
   subcity: "",
   landmark: "",
@@ -121,6 +127,7 @@ export function SellFlow() {
     () => availableCategories.find((c) => c.id === draft.categoryId) ?? null,
     [availableCategories, draft.categoryId]
   );
+  const isFashionCategory = selectedCategory?.slug === "fashion" || selectedCategory?.slug.includes("fashion") === true;
 
   const selectedCity = locations.find((location) => location.id === draft.city) ?? null;
   const selectedSubcity = selectedCity?.children?.find((location) => location.id === draft.subcity) ?? null;
@@ -141,6 +148,11 @@ export function SellFlow() {
       if (draft.title.trim().length < 4) nextErrors.title = t("sell.errors.title");
       if (draft.description.trim().length < 20) nextErrors.description = t("sell.errors.description");
       if (!photoFile && !draft.photoPreview) nextErrors.photoPreview = "Add at least one photo.";
+      if (isFashionCategory) {
+        if (!draft.brand.trim()) nextErrors.brand = t("sell.errors.brand");
+        if (!draft.size) nextErrors.size = t("sell.errors.size");
+        if (!draft.color.trim()) nextErrors.color = t("sell.errors.color");
+      }
     }
 
     if (current === "pricing") {
@@ -204,7 +216,14 @@ export function SellFlow() {
         condition: draft.condition.toUpperCase(),
         priceCents: Math.round(Number(draft.priceEtb) * 100),
         isNegotiable: draft.isNegotiable,
-        attributes: { acceptsSwap: draft.acceptsSwap },
+        attributes: {
+          acceptsSwap: draft.acceptsSwap,
+          ...(isFashionCategory ? {
+            brand: draft.brand.trim(),
+            size: draft.size,
+            color: draft.color.trim(),
+          } : {}),
+        },
         categoryId: draft.categoryId,
         cityId: draft.city,
         ...(draft.subcity ? { subcityId: draft.subcity } : {}),
@@ -299,7 +318,11 @@ export function SellFlow() {
                     key={cat.id}
                     type="button"
                     onClick={() => {
-                      patch({ categoryId: cat.id });
+                      const fashion = cat.slug === "fashion" || cat.slug.includes("fashion");
+                      patch({
+                        categoryId: cat.id,
+                        ...(!fashion ? { brand: "", size: "", color: "" } : {}),
+                      });
                       setErrors((e) => ({ ...e, categoryId: undefined }));
                     }}
                     className={cn(
@@ -403,6 +426,47 @@ export function SellFlow() {
               maxLength={80}
               required
             />
+
+            {isFashionCategory && (
+              <div className="grid gap-4 rounded-card border border-border bg-surface p-4 sm:grid-cols-2">
+                <Input
+                  label={t("sell.brand")}
+                  name="brand"
+                  value={draft.brand}
+                  onChange={(e) => patch({ brand: e.target.value })}
+                  placeholder={t("sell.brandPlaceholder")}
+                  error={errors.brand}
+                  maxLength={60}
+                  required
+                />
+                <div>
+                  <Select
+                    label={t("sell.size")}
+                    name="size"
+                    value={draft.size}
+                    onChange={(e) => patch({ size: e.target.value })}
+                    required
+                  >
+                    <option value="">{t("sell.sizePlaceholder")}</option>
+                    {["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "One size"].map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </Select>
+                  {errors.size && <p className="mt-1.5 text-xs font-medium text-danger">{errors.size}</p>}
+                </div>
+                <Input
+                  label={t("sell.color")}
+                  name="color"
+                  value={draft.color}
+                  onChange={(e) => patch({ color: e.target.value })}
+                  placeholder={t("sell.colorPlaceholder")}
+                  error={errors.color}
+                  maxLength={40}
+                  required
+                  wrapperClassName="sm:col-span-2"
+                />
+              </div>
+            )}
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="sell-description" className="text-sm font-medium text-ink">
@@ -610,6 +674,13 @@ export function SellFlow() {
                   )}
                 </p>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
+                  {isFashionCategory && (
+                    <>
+                      <div><dt className="text-ink-muted">{t("sell.brand")}</dt><dd className="font-medium text-ink">{draft.brand || "—"}</dd></div>
+                      <div><dt className="text-ink-muted">{t("sell.size")}</dt><dd className="font-medium text-ink">{draft.size || "—"}</dd></div>
+                      <div><dt className="text-ink-muted">{t("sell.color")}</dt><dd className="font-medium text-ink">{draft.color || "—"}</dd></div>
+                    </>
+                  )}
                   <div>
                     <dt className="text-ink-muted">{t("sell.condition")}</dt>
                     <dd className="font-medium text-ink">

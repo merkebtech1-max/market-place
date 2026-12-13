@@ -56,6 +56,7 @@ type ApiListingDetail = ApiListingCard & {
   images: ApiImage[];
   viewCount: number;
   saveCount: number;
+  attributes: Record<string, unknown> | null;
 };
 
 type ListingPage = {
@@ -132,6 +133,9 @@ export function cardToListing(value: ApiListingCard): Listing {
 
 function detailToListing(value: ApiListingDetail): Listing {
   const mapped = cardToListing(value);
+  const attributes = Object.fromEntries(
+    Object.entries(value.attributes ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+  );
   return {
     ...mapped,
     description: value.description,
@@ -145,6 +149,8 @@ function detailToListing(value: ApiListingDetail): Listing {
     })),
     viewCount: value.viewCount,
     saveCount: value.saveCount,
+    acceptsSwap: value.attributes?.acceptsSwap === true,
+    attributes,
   };
 }
 
