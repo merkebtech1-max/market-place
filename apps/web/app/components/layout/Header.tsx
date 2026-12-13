@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ComponentType, type SVGProps } from "react";
 import { ButtonLink } from "@/components/ui/Button";
-import { AccountMenu } from "@/components/layout/AccountMenu";
+import { AccountMenu, AccountMenuContent } from "@/components/layout/AccountMenu";
 import {
   BellIcon,
   BookmarkIcon,
@@ -145,15 +145,24 @@ export function Header() {
         <Link href="/home" aria-label={t("nav.home")} className="flex items-center text-primary">
           <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
         </Link>
-        <button
-          type="button"
-          aria-label="Open menu"
-          aria-expanded={mobileMenuOpen}
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex h-10 w-10 items-center justify-center text-ink-muted"
-        >
-          <MenuIcon className="h-6 w-6" />
-        </button>
+        <div className="flex items-center">
+          {isAuthenticated && (
+            <>
+              <MessagesButton />
+              <NotificationsButton />
+              <SavedButton />
+            </>
+          )}
+          <button
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex h-10 w-10 items-center justify-center text-ink-muted"
+          >
+            <MenuIcon className="h-6 w-6" />
+          </button>
+        </div>
       </div>
 
       <div className="mx-auto hidden h-16 min-w-0 max-w-7xl items-center gap-3 px-6 md:flex">
@@ -226,33 +235,38 @@ export function Header() {
             <Link href="/home" onClick={() => setMobileMenuOpen(false)} aria-label={t("nav.home")}>
               <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
             </Link>
-            <button
-              type="button"
-              aria-label="Close menu"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex h-10 w-10 items-center justify-center bg-paper text-ink-muted"
-            >
-              <CloseIcon className="h-5 w-5" />
-            </button>
+            <div className="flex items-center">
+              {isAuthenticated && (
+                <>
+                  <MessagesButton />
+                  <NotificationsButton />
+                  <SavedButton />
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-10 w-10 items-center justify-center bg-paper text-ink-muted"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-2 border-b border-border p-3">
-            <ButtonLink href="/sell" fullWidth className="h-10 min-h-10 rounded-[7px] bg-[#007782] text-sm font-semibold">
-              {t("header.sellNow")}
-            </ButtonLink>
-            {isAuthenticated ? (
-              <ButtonLink href="/profile" variant="outline" fullWidth className="h-10 min-h-10 rounded-[7px] border-primary/70 text-sm text-primary">
-                Profile
+          {!isAuthenticated && (
+            <div className="space-y-2 border-b border-border p-3">
+              <ButtonLink href="/sell" fullWidth className="h-10 min-h-10 rounded-[7px] bg-[#007782] text-sm font-semibold">
+                {t("header.sellNow")}
               </ButtonLink>
-            ) : (
               <ButtonLink href="/sign-in" variant="outline" fullWidth className="h-10 min-h-10 rounded-[7px] border-primary/70 text-sm text-primary">
                 {t("header.signUpOrLogIn")}
               </ButtonLink>
-            )}
-            <Link href="/support" className="flex h-10 items-center justify-center text-sm font-medium text-primary">
-              Visit our Help Center
-            </Link>
-          </div>
+              <Link href="/support" className="flex h-10 items-center justify-center text-sm font-medium text-primary">
+                Visit our Help Center
+              </Link>
+            </div>
+          )}
 
           <nav aria-label="Mobile categories" className="pt-8">
             <p className="px-3 pb-3 text-xs text-ink-muted">Categories</p>
@@ -270,6 +284,13 @@ export function Header() {
               );
             })}
           </nav>
+
+          {isAuthenticated && (
+            <section className="mt-8 border-t border-border pt-6">
+              <p className="px-3 pb-2 text-xs text-ink-muted">Account</p>
+              <AccountMenuContent hideHeaderDuplicates onNavigate={() => setMobileMenuOpen(false)} />
+            </section>
+          )}
 
           <div className="border-t border-border p-3">
             <LanguageSwitcher />
