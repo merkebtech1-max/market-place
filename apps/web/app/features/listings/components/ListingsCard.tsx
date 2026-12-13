@@ -105,7 +105,7 @@ export function ListingCard({
 
   return (
     <article className="group relative min-w-0">
-      <div className="relative aspect-3/5 w-full overflow-hidden rounded-control bg-ink/5">
+      <div className="relative aspect-2/3 w-full overflow-hidden rounded-control bg-ink/5 sm:aspect-3/5">
         <Link href={href} className="absolute inset-0">
           {cover && (
             <Image

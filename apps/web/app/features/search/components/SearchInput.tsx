@@ -19,6 +19,7 @@ export function SearchInput({
   defaultValue,
   placeholder,
   showCatalog = false,
+  mobileHeader = false,
 }: {
   autoFocus?: boolean;
   className?: string;
@@ -26,6 +27,7 @@ export function SearchInput({
   /** Pass `""` to hide the hint text (used on the home hero). */
   placeholder?: string;
   showCatalog?: boolean;
+  mobileHeader?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -45,13 +47,17 @@ export function SearchInput({
       role="search"
       className={cn(
         "flex h-11 items-stretch overflow-hidden rounded-control border border-transparent bg-paper transition-colors focus-within:border-primary focus-within:bg-surface",
+        mobileHeader && "h-10",
         className
       )}
     >
       {showCatalog && (
         <Link
           href="/home#categories-nav"
-          className="hidden shrink-0 items-center gap-2 border-r border-border px-4 text-sm font-medium text-ink hover:bg-primary-soft/50 lg:flex"
+          className={cn(
+            "hidden shrink-0 items-center gap-2 border-r border-border px-4 text-sm font-medium text-ink hover:bg-primary-soft/50 lg:flex",
+            mobileHeader && "flex px-3 text-xs lg:flex"
+          )}
         >
           {t("home.categoriesTitle")}
           <ChevronDownIcon className="h-4 w-4 text-ink-muted" />
@@ -72,7 +78,10 @@ export function SearchInput({
       </div>
       <button
         type="submit"
-        className="tap-target flex shrink-0 items-center gap-1.5 border-l border-border bg-surface px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft sm:px-5"
+        className={cn(
+          "tap-target flex shrink-0 items-center gap-1.5 border-l border-border bg-surface px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft sm:px-5",
+          mobileHeader && "hidden"
+        )}
       >
         <SearchIcon className="h-4 w-4 sm:hidden" />
         <span className="hidden sm:inline">{t("nav.search")}</span>

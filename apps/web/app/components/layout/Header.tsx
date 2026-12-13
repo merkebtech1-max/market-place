@@ -3,17 +3,28 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ComponentType, type SVGProps } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import {
   BellIcon,
+  BookmarkIcon,
   ChatIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
+  CloseIcon,
   HeartIcon,
   HelpCircleIcon,
+  HomeIcon,
+  MenuIcon,
+  PackageIcon,
+  SettingsIcon,
+  StarIcon,
+  TagIcon,
+  UserIcon,
+  UserPlusIcon,
 } from "@/components/ui/Icon";
+import { marketplaceCategories } from "@/features/catalog/components/CategoryCard";
 import { SearchInput } from "@/features/search/components/SearchInput";
 import { localeShortLabels, locales, type Locale } from "@/il8n/config";
 import { useLanguage, useTranslations } from "@/il8n/LanguageProvider";
@@ -95,19 +106,57 @@ function SupportButton() {
   );
 }
 
+const mobileCategoryIcons: ComponentType<SVGProps<SVGSVGElement>>[] = [
+  UserIcon,
+  UserIcon,
+  TagIcon,
+  UserPlusIcon,
+  HomeIcon,
+  SettingsIcon,
+  BookmarkIcon,
+  StarIcon,
+  PackageIcon,
+];
+
 export function Header() {
   const t = useTranslations();
   const pathname = usePathname();
   const isHome = pathname === "/home";
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { locale } = useLanguage();
   const isAuthenticated = useSyncExternalStore(
     subscribeAuthSession,
     getIsAuthenticated,
     getServerIsAuthenticated
   );
 
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [mobileMenuOpen]);
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface/95 shadow-elevation-1 backdrop-blur supports-backdrop-filter:bg-surface/90">
-      <div className="mx-auto flex h-16 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
+      <div className="flex h-12 items-center justify-between px-2 md:hidden">
+        <Link href="/home" aria-label={t("nav.home")} className="flex items-center text-primary">
+          <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
+        </Link>
+        <button
+          type="button"
+          aria-label="Open menu"
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(true)}
+          className="flex h-10 w-10 items-center justify-center text-ink-muted"
+        >
+          <MenuIcon className="h-6 w-6" />
+        </button>
+      </div>
+
+      <div className="mx-auto hidden h-16 min-w-0 max-w-7xl items-center gap-3 px-6 md:flex">
         {!isHome && (
           <Link
             href="/home"
@@ -167,9 +216,66 @@ export function Header() {
         </div>
       </div>
 
-      <div className="border-t border-border px-3 py-2 md:hidden">
-        <SearchInput />
+      <div className="px-2 pb-1.5 md:hidden">
+        <SearchInput showCatalog mobileHeader placeholder={locale === "am" ? "እቃዎችን ይፈልጉ" : "Search for items"} />
       </div>
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-[70] overflow-y-auto bg-surface md:hidden">
+          <div className="flex h-12 items-center justify-between border-b border-border px-2">
+            <Link href="/home" onClick={() => setMobileMenuOpen(false)} aria-label={t("nav.home")}>
+              <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
+            </Link>
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex h-10 w-10 items-center justify-center bg-paper text-ink-muted"
+            >
+              <CloseIcon className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="space-y-2 border-b border-border p-3">
+            <ButtonLink href="/sell" fullWidth className="h-10 min-h-10 rounded-[7px] bg-[#007782] text-sm font-semibold">
+              {t("header.sellNow")}
+            </ButtonLink>
+            {isAuthenticated ? (
+              <ButtonLink href="/profile" variant="outline" fullWidth className="h-10 min-h-10 rounded-[7px] border-primary/70 text-sm text-primary">
+                Profile
+              </ButtonLink>
+            ) : (
+              <ButtonLink href="/sign-in" variant="outline" fullWidth className="h-10 min-h-10 rounded-[7px] border-primary/70 text-sm text-primary">
+                {t("header.signUpOrLogIn")}
+              </ButtonLink>
+            )}
+            <Link href="/support" className="flex h-10 items-center justify-center text-sm font-medium text-primary">
+              Visit our Help Center
+            </Link>
+          </div>
+
+          <nav aria-label="Mobile categories" className="pt-8">
+            <p className="px-3 pb-3 text-xs text-ink-muted">Categories</p>
+            {marketplaceCategories.map((category, index) => {
+              const Icon = mobileCategoryIcons[index] ?? TagIcon;
+              return (
+                <Link
+                  key={category.en}
+                  href={category.href}
+                  className="flex h-12 items-center gap-3 border-b border-border px-4 text-sm text-ink-muted hover:bg-paper hover:text-ink"
+                >
+                  <Icon className="h-5 w-5 text-secondary" />
+                  {locale === "am" ? category.am : category.en}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-border p-3">
+            <LanguageSwitcher />
+          </div>
+        </div>
+      )}
     </header>
   );
 }

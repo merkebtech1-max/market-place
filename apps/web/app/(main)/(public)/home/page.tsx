@@ -29,7 +29,7 @@ export default async function MarketplaceHomePage() {
       </nav>
 
       {/* Hero */}
-      <section className="relative isolate overflow-hidden border-b border-border bg-ink">
+      <section className="relative isolate hidden overflow-hidden border-b border-border bg-ink md:block">
         <Image
           src="/hero.png"
           alt=""
@@ -56,7 +56,7 @@ export default async function MarketplaceHomePage() {
         </Container>
       </section>
 
-      <Container className="mt-8 space-y-10">
+      <Container className="mt-3 space-y-10 px-2 md:mt-8 md:px-6">
         <HomeBrowseFilters
           listings={listings}
           defaultCity={HOME_CITY}
