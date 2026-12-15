@@ -175,7 +175,7 @@ model Listing {
 model ListingImage {
   id         String  @id @default(uuid())
   listingId  String
-  storageKey String
+  storageKey String @unique
   width      Int?
   height     Int?
   blurhash   String?

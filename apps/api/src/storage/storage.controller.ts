@@ -1,16 +1,58 @@
-import { Controller, Get, Param, StreamableFile } from '@nestjs/common';
-import { StorageService } from './storage.service.js';
+import {
+  Body,
+  Controller,
+  Delete,
+  Logger,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import type { TokenPayload } from '../auth/jwt/jwt-token.service.js';
+import { StorageImageService } from './services/storage-image.service.js';
+import { CreateUploadUrlDto } from './dto/create-upload-url.dto.js';
+import { ConfirmUploadDto } from './dto/confirm-upload.dto.js';
 
 @Controller('storage')
 export class StorageController {
-  constructor(private readonly storage: StorageService) {}
+  private readonly logger = new Logger(StorageController.name);
 
-  @Get('listings/:listingId/:fileName')
-  async listingImage(
-    @Param('listingId') listingId: string,
-    @Param('fileName') fileName: string,
+  constructor(private readonly storageImage: StorageImageService) {}
+
+  @Post('upload-url')
+  @UseGuards(AuthGuard('jwt'))
+  async requestUploadUrl(
+    @Body() dto: CreateUploadUrlDto,
+    @CurrentUser() user: TokenPayload,
   ) {
-    const file = await this.storage.readLocal(`listings/${listingId}/${fileName}`);
-    return new StreamableFile(file.buffer, { type: file.contentType });
+    this.logger.log(`[REQUEST] POST /storage/upload-url — userId=${user.sub}, listingId=${dto.listingId}`);
+    const result = await this.storageImage.requestUploadUrl(dto, user.sub);
+    this.logger.log(`[RESPONSE] POST /storage/upload-url — storageKey=${result.storageKey}`);
+    return { success: true, uploadUrl: result.uploadUrl, storageKey: result.storageKey };
+  }
+
+  @Post('confirm-upload')
+  @UseGuards(AuthGuard('jwt'))
+  async confirmUpload(
+    @Body() dto: ConfirmUploadDto,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    this.logger.log(`[REQUEST] POST /storage/confirm-upload — userId=${user.sub}, listingId=${dto.listingId}`);
+    const image = await this.storageImage.confirmUpload(dto, user.sub);
+    this.logger.log(`[RESPONSE] POST /storage/confirm-upload — imageId=${image.id}`);
+    return { success: true, image };
+  }
+
+  @Delete(':imageId')
+  @UseGuards(AuthGuard('jwt'))
+  async deleteImage(
+    @Param('imageId') imageId: string,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    this.logger.log(`[REQUEST] DELETE /storage/${imageId} — userId=${user.sub}`);
+    await this.storageImage.deleteImage(imageId, user.sub);
+    this.logger.log(`[RESPONSE] DELETE /storage/${imageId} — deleted`);
+    return { success: true, message: 'Image deleted successfully.' };
   }
 }

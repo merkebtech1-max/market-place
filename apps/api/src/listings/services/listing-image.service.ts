@@ -9,6 +9,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { StorageService } from '../../storage/storage.service.js';
+import { DeleteStorageObjectService } from '../../storage/services/delete-storage-object.service.js';
 import { ListingStatus } from '../../generated/prisma/enums.js';
 import { ListingImageModel } from '../../generated/prisma/models/ListingImage.js';
 import {
@@ -46,6 +47,7 @@ export class ListingImageService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly deleteObject: DeleteStorageObjectService,
   ) {}
 
   async addImage(
@@ -148,13 +150,7 @@ export class ListingImageService {
       });
 
       // Best-effort object cleanup — the DB reference is already gone.
-      try {
-        await this.storage.delete(image.storageKey);
-      } catch (cleanupError) {
-        this.logger.error(
-          `[CLEANUP] Failed to delete R2 object for removed image: storageKey=${image.storageKey} - ${cleanupError instanceof Error ? cleanupError.message : 'Unknown error'}`,
-        );
-      }
+      await this.deleteObject.deleteSilently(image.storageKey);
 
       this.logger.log(`[SUCCESS] Image deleted: imageId=${imageId}, listingId=${listingId}`);
     } catch (error) {
@@ -252,13 +248,6 @@ export class ListingImageService {
   }
 
   private async deleteOrphanObject(storageKey: string): Promise<void> {
-    try {
-      await this.storage.delete(storageKey);
-      this.logger.log(`[CLEANUP] Deleted orphan R2 object after failed DB write: storageKey=${storageKey}`);
-    } catch (cleanupError) {
-      this.logger.error(
-        `[CLEANUP] Orphan R2 object remains after failed cleanup: storageKey=${storageKey} - ${cleanupError instanceof Error ? cleanupError.message : 'Unknown error'}`,
-      );
-    }
+    await this.deleteObject.deleteSilently(storageKey);
   }
 }
