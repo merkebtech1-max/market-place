@@ -111,9 +111,15 @@ export default async function ListingDetailPage({ params }: DetailPageProps) {
 }
 
 function ListingSummary({ listing, className }: { listing: Listing; className?: string }) {
-  const isFashion = listing.categoryName.toLowerCase().includes("fashion") || Boolean(
-    listing.attributes?.brand || listing.attributes?.size || listing.attributes?.color
-  );
+  const isHobbies = listing.categoryName.toLowerCase().includes("hobbies");
+  const attributeRows = [
+    { label: isHobbies ? "Brand / maker" : "Brand", value: listing.attributes?.brand },
+    { label: "Model", value: listing.attributes?.model },
+    { label: "Author / creator", value: listing.attributes?.creator },
+    { label: "Size", value: listing.attributes?.size },
+    { label: "Material", value: listing.attributes?.material },
+    { label: "Color", value: listing.attributes?.color },
+  ].filter((row): row is { label: string; value: string } => Boolean(row.value));
   return (
     <div className={cn("min-w-0 rounded-control border border-border bg-surface p-4 sm:p-5", className)}>
       <h1 className="text-xl font-semibold text-ink sm:text-2xl">{listing.title}</h1>
@@ -156,21 +162,14 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
       </div>
 
       <dl className="mt-4 space-y-2 border-y border-border py-4 text-sm">
-        {isFashion ? (
-          <>
-            <DetailRow label="Brand" value={listing.attributes?.brand || "—"} />
-            <DetailRow label="Size" value={listing.attributes?.size || "—"} />
-          </>
-        ) : (
-          <DetailRow label="Category" value={listing.categoryName} />
-        )}
+        {attributeRows.length > 0
+          ? attributeRows.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} />)
+          : <DetailRow label="Category" value={listing.categoryName} />}
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
           <dt className="text-ink-muted"><T k="listing.condition" /></dt>
           <dd className="font-medium text-ink"><T k={`condition.${listing.condition}`} /></dd>
         </div>
-        {isFashion ? (
-          <DetailRow label="Color" value={listing.attributes?.color || "—"} />
-        ) : (
+        {attributeRows.length === 0 && (
           <DetailRow label="Location" value={`${listing.subcity}, ${listing.city}${listing.landmark ? ` · ${listing.landmark}` : ""}`} />
         )}
         <DetailRow label="Uploaded" value={formatRelativeTime(listing.publishedAt)} />

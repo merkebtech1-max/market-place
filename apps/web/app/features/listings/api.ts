@@ -70,6 +70,13 @@ const categoryVisuals: Record<string, Pick<Category, "icon" | "imageUrl">> = {
   vehicles: { icon: "🚗", imageUrl: "/vehicle/Screenshot 2026-09-06 153515.png" },
   furniture: { icon: "🛋️", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
   fashion: { icon: "👗", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221648.png" },
+  "womens-fashion": { icon: "👗", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221648.png" },
+  "mens-fashion": { icon: "👕", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 153703.png" },
+  "kids-fashion": { icon: "🧸", imageUrl: "/kids/Screenshot 2026-09-06 223530.png" },
+  home: { icon: "🏠", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
+  "books-media": { icon: "📚", imageUrl: "/kids/Screenshot 2026-09-06 223423.png" },
+  "hobbies-collectibles": { icon: "🎨", imageUrl: "/image/logo.png" },
+  sports: { icon: "⚽", imageUrl: "/vehicle/Screenshot 2026-09-06 153342.png" },
   "kids-baby": { icon: "🧸", imageUrl: "/kids/Screenshot 2026-09-06 223530.png" },
 };
 
@@ -194,15 +201,32 @@ export async function unsaveListing(id: string) {
 
 export async function getCategories(): Promise<Category[]> {
   const result = await apiRequest<{ success: true; categories: ApiCategory[] }>("/categories", { next: { revalidate: 300 } });
-  return result.categories.map((category) => ({
-    id: category.id,
-    slug: category.slug,
-    nameEn: category.nameEn,
-    nameAm: category.nameAm,
-    icon: categoryVisuals[category.slug]?.icon ?? "📦",
-    imageUrl: categoryVisuals[category.slug]?.imageUrl ?? "/image/logo.png",
-    listingCount: 0,
-  }));
+  const all = result.categories.flatMap((category) => [category, ...(category.children ?? [])]);
+  const sellCategories = [
+    { slug: "womens-fashion", nameEn: "Women", nameAm: "ሴቶች" },
+    { slug: "mens-fashion", nameEn: "Men", nameAm: "ወንዶች" },
+    { slug: "fashion", nameEn: "Designer", nameAm: "ዲዛይነር" },
+    { slug: "kids-fashion", nameEn: "Kids", nameAm: "ልጆች" },
+    { slug: "home", nameEn: "Home", nameAm: "ቤት" },
+    { slug: "electronics", nameEn: "Electronics", nameAm: "ኤሌክትሮኒክስ" },
+    { slug: "books-media", nameEn: "Books & Media", nameAm: "መጻሕፍት እና ሚዲያ" },
+    { slug: "hobbies-collectibles", nameEn: "Hobbies & collectibles", nameAm: "የትርፍ ጊዜ እና ስብስቦች" },
+    { slug: "sports", nameEn: "Sports", nameAm: "ስፖርት" },
+  ] as const;
+
+  return sellCategories.flatMap((display) => {
+    const category = all.find((candidate) => candidate.slug === display.slug);
+    if (!category) return [];
+    return [{
+      id: category.id,
+      slug: category.slug,
+      nameEn: display.nameEn,
+      nameAm: display.nameAm,
+      icon: categoryVisuals[category.slug]?.icon ?? "📦",
+      imageUrl: categoryVisuals[category.slug]?.imageUrl ?? "/image/logo.png",
+      listingCount: 0,
+    }];
+  });
 }
 
 export async function getLocationTree() {
