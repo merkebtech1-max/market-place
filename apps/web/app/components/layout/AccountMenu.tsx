@@ -14,7 +14,7 @@ import {
   UserIcon,
 } from "@/components/ui/Icon";
 import { useSavedIds } from "@/features/listings/saved";
-import { useAccountProfile } from "@/features/auth/profile";
+import { accountAvatarUrl, useAccountProfile } from "@/features/auth/profile";
 import { useTranslations } from "@/il8n/LanguageProvider";
 import {
   getIsAuthenticated,
@@ -175,7 +175,12 @@ export function AccountMenu() {
         className="tap-target flex items-center justify-center rounded-full transition-transform hover:scale-[1.04] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         {isAuthenticated ? (
-          <Avatar name={profile?.displayName || t("nav.account")} size="md" mode="letter" />
+          <Avatar
+            name={profile?.displayName || t("nav.account")}
+            src={accountAvatarUrl(profile?.avatarKey)}
+            size="md"
+            mode="letter"
+          />
         ) : (
           <UserIcon className="h-5.5 w-5.5 text-ink-muted" />
         )}

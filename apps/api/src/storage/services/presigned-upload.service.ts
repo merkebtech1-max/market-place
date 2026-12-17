@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
-  ALLOWED_LISTING_IMAGE_EXTENSIONS,
-  AllowedListingImageType,
-} from '../../../listings/constants/listing-image.constants.js';
+  STORAGE_IMAGE_EXTENSIONS,
+  type AllowedStorageImageType,
+} from '../constants/storage-image.constants.js';
+import { storageScopePrefix, type StorageScope } from '../storage-scope.js';
 import { R2ClientService } from './r2-client.service.js';
 
 /** Presigned URL expiry in seconds. */
@@ -29,12 +30,12 @@ export class PresignedUploadService {
   constructor(private readonly r2: R2ClientService) {}
 
   async generateUploadUrl(
-    listingId: string,
-    contentType: AllowedListingImageType,
+    scope: StorageScope,
+    contentType: AllowedStorageImageType,
     fileSize: number,
   ): Promise<PresignedUploadResult> {
-    const extension = ALLOWED_LISTING_IMAGE_EXTENSIONS[contentType];
-    const storageKey = `listings/${listingId}/${randomUUID()}.${extension}`;
+    const extension = STORAGE_IMAGE_EXTENSIONS[contentType];
+    const storageKey = `${storageScopePrefix(scope)}${randomUUID()}.${extension}`;
 
     try {
       const command = new PutObjectCommand({
@@ -49,13 +50,13 @@ export class PresignedUploadService {
       });
 
       this.logger.log(
-        `Presigned URL generated: listingId=${listingId}, storageKey=${storageKey}`,
+        `Presigned URL generated: scope=${scope.kind}, ownerId=${scope.ownerId}, storageKey=${storageKey}`,
       );
 
       return { uploadUrl, storageKey };
     } catch (error) {
       this.logger.error(
-        `Failed to generate presigned URL for listingId=${listingId}`,
+        `Failed to generate presigned URL for ${scope.kind}/${scope.ownerId}`,
         error instanceof Error ? error.stack : String(error),
       );
       throw new InternalServerErrorException(

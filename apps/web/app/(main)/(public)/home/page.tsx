@@ -10,7 +10,7 @@ import { getCategories, getListings } from "@/features/listings/api";
 // Revalidate the feed periodically rather than on every request (SRS §6: SSR + ISR).
 export const revalidate = 60;
 
-const HOME_SUBCITY = "Bole";
+const HOME_SUBCITY = "";
 const HOME_CITY = "Addis Ababa";
 
 /** The functional marketplace home (SRS §6 `/`) — feed, categories, search. Reached via the splash's Get Started button and every in-app "Home" link. */

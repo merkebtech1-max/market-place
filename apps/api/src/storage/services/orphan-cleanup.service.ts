@@ -6,8 +6,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { R2ClientService } from './r2-client.service.js';
 import { DeleteStorageObjectService } from './delete-storage-object.service.js';
 
-/** Prefix under which all listing images are stored. */
-const LISTING_PREFIX = 'listings/';
+/** Prefixes under which images are stored. Listing and profile photos share the bucket. */
+const STORAGE_PREFIXES = ['listings/', 'profiles/'] as const;
 
 interface CleanupResult {
   scanned: number;
@@ -19,12 +19,12 @@ interface CleanupResult {
 
 /**
  * Scheduled job that finds R2 objects with no corresponding ListingImage row
- * and deletes them (or logs them in dry-run mode).
+ * or User.avatarKey and deletes them (or logs them in dry-run mode).
  *
  * Safety rules:
  * - Only objects older than ORPHAN_CLEANUP_GRACE_HOURS are considered.
  *   This protects in-flight uploads that have been PUT to R2 but not yet
- *   confirmed via /storage/confirm-upload.
+ *   confirmed via /storage/confirm-upload or /storage/profile/confirm-upload.
  * - If the database query fails the entire run aborts. We must never treat
  *   a DB error as an empty set of referenced keys.
  * - The job holds an in-memory lock to prevent overlapping executions within
@@ -94,54 +94,56 @@ export class OrphanCleanupService {
       // object to look like an orphan and trigger mass deletion.
       const referencedKeys = await this.loadReferencedKeys();
 
-      // Step 2 — Page through R2 objects under listings/ and process each one.
-      let continuationToken: string | undefined;
+      // Step 2 — Page through each storage prefix and process its objects.
+      for (const prefix of STORAGE_PREFIXES) {
+        let continuationToken: string | undefined;
 
-      do {
-        const response = await this.r2.client.send(
-          new ListObjectsV2Command({
-            Bucket: this.r2.bucket,
-            Prefix: LISTING_PREFIX,
-            ContinuationToken: continuationToken,
-          }),
-        );
-
-        for (const obj of response.Contents ?? []) {
-          const key = obj.Key;
-          const lastModified = obj.LastModified;
-
-          if (!key || !lastModified) continue;
-
-          result.scanned++;
-
-          // Skip objects within the grace period — they may be mid-upload.
-          if (lastModified > cutoff) continue;
-
-          // Skip objects whose key is in the database.
-          if (referencedKeys.has(key)) continue;
-
-          // This object is an orphan.
-          result.orphans++;
-
-          if (dryRun) {
-            this.logger.log(
-              `[DRY-RUN] Would delete orphan: key=${key}, lastModified=${lastModified.toISOString()}`,
-            );
-          } else {
-            const outcome = await this.deleteOrphan(key, lastModified);
-            if (outcome === 'deleted') result.deleted++;
-            else if (outcome === 'skipped') result.skipped++;
-            else result.failed++;
-          }
-        }
-
-        if (response.IsTruncated && !response.NextContinuationToken) {
-          throw new Error(
-            'R2 returned a truncated listing without a continuation token.',
+        do {
+          const response = await this.r2.client.send(
+            new ListObjectsV2Command({
+              Bucket: this.r2.bucket,
+              Prefix: prefix,
+              ContinuationToken: continuationToken,
+            }),
           );
-        }
-        continuationToken = response.NextContinuationToken;
-      } while (continuationToken);
+
+          for (const obj of response.Contents ?? []) {
+            const key = obj.Key;
+            const lastModified = obj.LastModified;
+
+            if (!key || !lastModified) continue;
+
+            result.scanned++;
+
+            // Skip objects within the grace period — they may be mid-upload.
+            if (lastModified > cutoff) continue;
+
+            // Skip objects whose key is in the database.
+            if (referencedKeys.has(key)) continue;
+
+            // This object is an orphan.
+            result.orphans++;
+
+            if (dryRun) {
+              this.logger.log(
+                `[DRY-RUN] Would delete orphan: key=${key}, lastModified=${lastModified.toISOString()}`,
+              );
+            } else {
+              const outcome = await this.deleteOrphan(key, lastModified);
+              if (outcome === 'deleted') result.deleted++;
+              else if (outcome === 'skipped') result.skipped++;
+              else result.failed++;
+            }
+          }
+
+          if (response.IsTruncated && !response.NextContinuationToken) {
+            throw new Error(
+              'R2 returned a truncated listing without a continuation token.',
+            );
+          }
+          continuationToken = response.NextContinuationToken;
+        } while (continuationToken);
+      }
 
       this.logger.log(
         `[DONE] Orphan cleanup — scanned=${result.scanned}, orphans=${result.orphans}, deleted=${result.deleted}, skipped=${result.skipped}, failed=${result.failed}, dryRun=${dryRun}`,
@@ -162,15 +164,24 @@ export class OrphanCleanupService {
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
   /**
-   * Loads every storageKey currently referenced by a ListingImage row.
-   * Throws on DB failure — the caller must not proceed with an empty set.
+   * Loads every storageKey currently referenced by a ListingImage row or a
+   * User avatar. Throws on DB failure — the caller must not proceed with an
+   * empty set.
    */
   private async loadReferencedKeys(): Promise<Set<string>> {
-    const images = await this.prisma.listingImage.findMany({
-      select: { storageKey: true },
-    });
-    this.logger.debug(`Loaded ${images.length} referenced storage keys from DB.`);
-    return new Set(images.map((img) => img.storageKey));
+    const [images, avatars] = await Promise.all([
+      this.prisma.listingImage.findMany({ select: { storageKey: true } }),
+      this.prisma.user.findMany({
+        where: { avatarKey: { not: null } },
+        select: { avatarKey: true },
+      }),
+    ]);
+    const keys = [
+      ...images.map((img) => img.storageKey),
+      ...avatars.map((user) => user.avatarKey).filter((key): key is string => key !== null),
+    ];
+    this.logger.debug(`Loaded ${keys.length} referenced storage keys from DB.`);
+    return new Set(keys);
   }
 
   /** Attempts to delete a single orphan. Returns 'deleted', 'skipped', or 'failed'. */
@@ -180,10 +191,11 @@ export class OrphanCleanupService {
     // incorrectly deleted. This doesn't eliminate the race entirely (a commit
     // could land between this query and the R2 call), but it narrows the
     // window substantially without requiring a distributed lock.
-    const existing = await this.prisma.listingImage.findUnique({
-      where: { storageKey: key },
-    });
-    if (existing) {
+    const [image, avatarOwner] = await Promise.all([
+      this.prisma.listingImage.findUnique({ where: { storageKey: key } }),
+      this.prisma.user.findFirst({ where: { avatarKey: key }, select: { id: true } }),
+    ]);
+    if (image || avatarOwner) {
       this.logger.warn(
         `[SKIPPED] Object became referenced during cleanup: key=${key}`,
       );

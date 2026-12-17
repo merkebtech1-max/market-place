@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { CameraIcon, CheckIcon, ChevronLeftIcon, MapPinIcon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
@@ -31,12 +31,12 @@ const STEPS: SellStep[] = ["category", "details", "pricing", "review"];
 const CONDITIONS: ListingCondition[] = ["new", "like_new", "good", "fair", "for_parts"];
 const SELL_DRAFT_STORAGE_KEY = "merkeb.sell-draft";
 const SELL_SUBMISSION_STORAGE_KEY = "merkeb.sell-submission";
+const MAX_PHOTOS = 5;
 
 type SellDraft = {
   categoryId: string;
   title: string;
   description: string;
-  photoPreview: string | null;
   priceEtb: string;
   isNegotiable: boolean;
   acceptsSwap: boolean;
@@ -46,11 +46,16 @@ type SellDraft = {
   landmark: string;
 };
 
+type PhotoItem = {
+  id: string;
+  file: File;
+  previewUrl: string;
+};
+
 const emptyDraft: SellDraft = {
   categoryId: "",
   title: "",
   description: "",
-  photoPreview: null,
   priceEtb: "",
   isNegotiable: true,
   acceptsSwap: false,
@@ -62,6 +67,10 @@ const emptyDraft: SellDraft = {
 
 function stepIndex(step: SellStep) {
   return STEPS.indexOf(step);
+}
+
+function makePhotoId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function SellFlow() {
@@ -76,12 +85,12 @@ export function SellFlow() {
 
   const [step, setStep] = useState<SellStep>("category");
   const [draft, setDraft] = useState<SellDraft>(emptyDraft);
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [draftListingId, setDraftListingId] = useState<string | null>(null);
-  const [imageUploaded, setImageUploaded] = useState(false);
+  const [uploadedPhotoIds, setUploadedPhotoIds] = useState<string[]>([]);
   const [availableCategories, setAvailableCategories] = useState<Category[]>([]);
   const [locations, setLocations] = useState<Awaited<ReturnType<typeof getLocationTree>>>([]);
-  const [errors, setErrors] = useState<Partial<Record<keyof SellDraft, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof SellDraft | "photos", string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [published, setPublished] = useState(false);
@@ -92,14 +101,14 @@ export function SellFlow() {
         const stored = window.localStorage.getItem(SELL_DRAFT_STORAGE_KEY);
         if (stored) {
           const saved = JSON.parse(stored) as { draft?: SellDraft; step?: SellStep };
-          if (saved.draft) setDraft({ ...emptyDraft, ...saved.draft, photoPreview: null });
+          if (saved.draft) setDraft({ ...emptyDraft, ...saved.draft });
           if (saved.step && STEPS.includes(saved.step)) setStep(saved.step);
         }
         const submission = window.localStorage.getItem(SELL_SUBMISSION_STORAGE_KEY);
         if (submission) {
-          const parsed = JSON.parse(submission) as { listingId?: string; imageUploaded?: boolean };
+          const parsed = JSON.parse(submission) as { listingId?: string; uploadedPhotoIds?: string[] };
           setDraftListingId(parsed.listingId ?? null);
-          setImageUploaded(parsed.imageUploaded === true);
+          setUploadedPhotoIds(Array.isArray(parsed.uploadedPhotoIds) ? parsed.uploadedPhotoIds : []);
         }
       } catch {
         window.localStorage.removeItem(SELL_DRAFT_STORAGE_KEY);
@@ -117,6 +126,17 @@ export function SellFlow() {
     });
   }, []);
 
+  // Revoke blob URLs only when the flow unmounts. Individual removals revoke
+  // their own URL; revoking on every photos change would break the previews
+  // that are still on screen.
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(() => {
+    return () => {
+      for (const photo of photosRef.current) URL.revokeObjectURL(photo.previewUrl);
+    };
+  }, []);
+
   const selectedCategory = useMemo(
     () => availableCategories.find((c) => c.id === draft.categoryId) ?? null,
     [availableCategories, draft.categoryId]
@@ -131,7 +151,7 @@ export function SellFlow() {
   }
 
   function validate(current: SellStep): boolean {
-    const nextErrors: Partial<Record<keyof SellDraft, string>> = {};
+    const nextErrors: Partial<Record<keyof SellDraft | "photos", string>> = {};
 
     if (current === "category" && !draft.categoryId) {
       nextErrors.categoryId = t("sell.errors.category");
@@ -140,7 +160,7 @@ export function SellFlow() {
     if (current === "details") {
       if (draft.title.trim().length < 4) nextErrors.title = t("sell.errors.title");
       if (draft.description.trim().length < 20) nextErrors.description = t("sell.errors.description");
-      if (!photoFile && !draft.photoPreview) nextErrors.photoPreview = "Add at least one photo.";
+      if (photos.length === 0) nextErrors.photos = "Add at least one photo.";
     }
 
     if (current === "pricing") {
@@ -169,16 +189,41 @@ export function SellFlow() {
     if (idx > 0) setStep(STEPS[idx - 1]!);
   }
 
-  function handlePhotoChange(file: File | null) {
-    setPhotoFile(file);
-    setImageUploaded(false);
-    if (!file) {
-      patch({ photoPreview: null });
-      return;
-    }
-    if (!file.type.startsWith("image/")) return;
-    const url = URL.createObjectURL(file);
-    patch({ photoPreview: url });
+  function handlePhotoChange(files: FileList | null) {
+    if (!files?.length) return;
+    const remaining = MAX_PHOTOS - photos.length;
+    const nextFiles = Array.from(files)
+      .filter((file) => file.type.startsWith("image/"))
+      .slice(0, Math.max(0, remaining));
+    if (nextFiles.length === 0) return;
+
+    const nextPhotos = nextFiles.map((file) => ({
+      id: makePhotoId(),
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    setPhotos((prev) => [...prev, ...nextPhotos]);
+    setErrors((prev) => ({ ...prev, photos: undefined }));
+  }
+
+  function movePhoto(index: number, direction: -1 | 1) {
+    setPhotos((prev) => {
+      const nextIndex = index + direction;
+      if (nextIndex < 0 || nextIndex >= prev.length) return prev;
+      const next = [...prev];
+      const current = next[index];
+      next[index] = next[nextIndex]!;
+      next[nextIndex] = current!;
+      return next;
+    });
+  }
+
+  function removePhoto(photoId: string) {
+    setPhotos((prev) => {
+      const target = prev.find((photo) => photo.id === photoId);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((photo) => photo.id !== photoId);
+    });
   }
 
   async function handlePublish(e: FormEvent) {
@@ -190,7 +235,7 @@ export function SellFlow() {
     if (!isAuthenticated) {
       window.localStorage.setItem(
         SELL_DRAFT_STORAGE_KEY,
-        JSON.stringify({ draft: { ...draft, photoPreview: null }, step })
+        JSON.stringify({ draft, step })
       );
       router.push("/sign-in?mode=login&next=%2Fsell");
       return;
@@ -219,17 +264,23 @@ export function SellFlow() {
         setDraftListingId(listingId);
         window.localStorage.setItem(
           SELL_SUBMISSION_STORAGE_KEY,
-          JSON.stringify({ listingId, imageUploaded: false })
+          JSON.stringify({ listingId, uploadedPhotoIds: [] })
         );
       }
-      if (!imageUploaded && photoFile) {
-        await uploadListingImage(listingId, photoFile);
-        setImageUploaded(true);
+
+      const nextUploaded = new Set(uploadedPhotoIds);
+      for (const photo of photos) {
+        if (nextUploaded.has(photo.id)) continue;
+        await uploadListingImage(listingId, photo.file);
+        nextUploaded.add(photo.id);
+        const ids = Array.from(nextUploaded);
+        setUploadedPhotoIds(ids);
         window.localStorage.setItem(
           SELL_SUBMISSION_STORAGE_KEY,
-          JSON.stringify({ listingId, imageUploaded: true })
+          JSON.stringify({ listingId, uploadedPhotoIds: ids })
         );
       }
+
       await publishListing(listingId);
       window.localStorage.removeItem(SELL_DRAFT_STORAGE_KEY);
       window.localStorage.removeItem(SELL_SUBMISSION_STORAGE_KEY);
@@ -258,9 +309,9 @@ export function SellFlow() {
             variant="outline"
             onClick={() => {
               setDraft(emptyDraft);
-              setPhotoFile(null);
+              setPhotos([]);
               setDraftListingId(null);
-              setImageUploaded(false);
+              setUploadedPhotoIds([]);
               setStep("category");
               setPublished(false);
               setErrors({});
@@ -354,44 +405,91 @@ export function SellFlow() {
               )}
             </div>
 
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-ink">{t("sell.photos")}</span>
-              <span
-                className={cn(
-                  "relative flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-card border border-dashed border-border bg-surface px-4 py-6 text-center transition-colors hover:border-primary/50 hover:bg-primary-soft/20",
-                  draft.photoPreview && "border-solid p-0"
-                )}
-              >
-                {draft.photoPreview ? (
-                  <Image
-                    src={draft.photoPreview}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                ) : (
-                  <>
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <div className="space-y-3">
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <span className="block text-sm font-medium text-ink">{t("sell.photos")}</span>
+                  <p className="mt-1 text-xs text-ink-muted">Add up to 5 photos. The first photo is the cover.</p>
+                </div>
+                <span className="rounded-full bg-ink/5 px-2.5 py-1 text-xs font-medium text-ink-muted">
+                  {photos.length}/{MAX_PHOTOS}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {photos.map((photo, index) => (
+                  <div key={photo.id} className="space-y-1.5">
+                    <div className="relative aspect-[4/5] overflow-hidden rounded-control bg-ink/5 ring-1 ring-black/5">
+                      <Image src={photo.previewUrl} alt="" fill unoptimized className="object-cover" />
+                      {index === 0 && (
+                        <span className="absolute left-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+                          Cover
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => movePhoto(index, -1)}
+                        disabled={index === 0}
+                        className="rounded-md border border-border px-1 py-1 text-[11px] text-ink disabled:opacity-40"
+                        aria-label={`Move photo ${index + 1} earlier`}
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(photo.id)}
+                        className="rounded-md border border-border px-1 py-1 text-[11px] text-danger"
+                        aria-label={`Remove photo ${index + 1}`}
+                      >
+                        ✕
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => movePhoto(index, 1)}
+                        disabled={index === photos.length - 1}
+                        className="rounded-md border border-border px-1 py-1 text-[11px] text-ink disabled:opacity-40"
+                        aria-label={`Move photo ${index + 1} later`}
+                      >
+                        →
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {photos.length < MAX_PHOTOS && (
+                  <label
+                    className={cn(
+                      "flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-control border border-dashed border-border bg-surface px-2 text-center transition-colors hover:border-primary/50 hover:bg-primary-soft/20",
+                      photos.length === 0 && "col-span-3 aspect-[4/3] sm:col-span-2"
+                    )}
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary">
                       <CameraIcon className="h-5 w-5" />
                     </span>
-                    <span className="text-sm font-medium text-ink">{t("sell.photosCta")}</span>
-                    <span className="text-xs text-ink-muted">{t("sell.photosHint")}</span>
-                  </>
+                    <span className="text-xs font-medium text-ink">{photos.length === 0 ? t("sell.photosCta") : "Add photo"}</span>
+                    {photos.length === 0 && <span className="text-[11px] text-ink-muted">{t("sell.photosHint")}</span>}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      className="sr-only"
+                      onChange={(e) => {
+                        handlePhotoChange(e.target.files);
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
                 )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => handlePhotoChange(e.target.files?.[0] ?? null)}
-                />
-              </span>
-            </label>
-            {errors.photoPreview && (
-              <p role="alert" className="text-xs font-medium text-danger">
-                {errors.photoPreview}
-              </p>
-            )}
+              </div>
+
+              {errors.photos && (
+                <p role="alert" className="text-xs font-medium text-danger">
+                  {errors.photos}
+                </p>
+              )}
+            </div>
 
             <Input
               label={t("sell.itemTitle")}
@@ -575,20 +673,28 @@ export function SellFlow() {
             </div>
 
             <div className="overflow-hidden rounded-card border border-border bg-surface shadow-elevation-1">
-              <div className="relative aspect-[16/10] bg-primary-soft/30">
-                {draft.photoPreview ? (
-                  <Image
-                    src={draft.photoPreview}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-ink-muted">
-                    {t("sell.noPhoto")}
-                  </div>
-                )}
+              <div className="grid gap-1 bg-ink/5 p-1 sm:grid-cols-[2fr_1fr]">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-[10px] bg-surface sm:aspect-auto sm:min-h-[320px]">
+                  {photos[0] ? (
+                    <Image src={photos[0].previewUrl} alt="" fill unoptimized className="object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-ink-muted">{t("sell.noPhoto")}</div>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1 sm:grid-cols-1 sm:grid-rows-4">
+                  {Array.from({ length: 4 }).map((_, index) => {
+                    const photo = photos[index + 1];
+                    return (
+                      <div key={index} className="relative aspect-square overflow-hidden rounded-[10px] bg-surface sm:aspect-auto">
+                        {photo ? (
+                          <Image src={photo.previewUrl} alt="" fill unoptimized className="object-cover" />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-[11px] text-ink-muted">Photo {index + 2}</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
               <div className="space-y-3 p-4">
                 <div>
@@ -599,7 +705,7 @@ export function SellFlow() {
                         : selectedCategory.nameEn
                       : "—"}
                   </p>
-                  <h3 className="mt-0.5 text-lg font-semibold text-ink">{draft.title}</h3>
+                  <h3 className="mt-0.5 text-lg font-semibold text-ink">{draft.title || "—"}</h3>
                 </div>
                 <p className="text-xl font-bold text-primary">
                   ETB {Number(draft.priceEtb || 0).toLocaleString("en-ET")}
@@ -624,7 +730,7 @@ export function SellFlow() {
                   </div>
                 </dl>
                 <p className="whitespace-pre-line text-sm leading-relaxed text-ink-muted">
-                  {draft.description}
+                  {draft.description || "—"}
                 </p>
               </div>
             </div>
@@ -637,26 +743,28 @@ export function SellFlow() {
           </section>
         )}
 
-        <footer className="flex items-center justify-between gap-3 border-t border-border pt-4">
-          {submitError && <p role="alert" className="text-sm text-danger">{submitError}</p>}
-          {stepIndex(step) > 0 ? (
-            <Button type="button" variant="ghost" onClick={goBack}>
-              <ChevronLeftIcon className="h-4 w-4" />
-              {t("common.back")}
-            </Button>
-          ) : (
-            <span />
-          )}
+        <footer className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          {submitError && <p role="alert" className="text-sm text-danger sm:order-2 sm:max-w-sm sm:text-right">{submitError}</p>}
+          <div className="flex items-center justify-between gap-3 sm:order-1">
+            {stepIndex(step) > 0 ? (
+              <Button type="button" variant="ghost" onClick={goBack}>
+                <ChevronLeftIcon className="h-4 w-4" />
+                {t("common.back")}
+              </Button>
+            ) : (
+              <span />
+            )}
 
-          {step === "review" ? (
-            <Button type="submit" size="lg" loading={submitting}>
-              {t("sell.publish")}
-            </Button>
-          ) : (
-            <Button type="button" size="lg" onClick={goNext}>
-              {t("sell.continue")}
-            </Button>
-          )}
+            {step === "review" ? (
+              <Button type="submit" size="lg" loading={submitting}>
+                {t("sell.publish")}
+              </Button>
+            ) : (
+              <Button type="button" size="lg" onClick={goNext}>
+                {t("sell.continue")}
+              </Button>
+            )}
+          </div>
         </footer>
       </form>
     </div>
@@ -708,3 +816,4 @@ function StepProgress({ step }: { step: SellStep }) {
     </ol>
   );
 }
+

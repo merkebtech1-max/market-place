@@ -15,3 +15,8 @@ export const ALLOWED_LISTING_IMAGE_EXTENSIONS: Record<AllowedListingImageType, s
   'image/png': 'png',
   'image/webp': 'webp',
 };
+
+/** Shared aliases: listing and profile photos use the same bucket and formats. */
+export const ALLOWED_STORAGE_IMAGE_TYPES = ALLOWED_LISTING_IMAGE_TYPES;
+export type AllowedStorageImageType = AllowedListingImageType;
+export const STORAGE_IMAGE_EXTENSIONS = ALLOWED_LISTING_IMAGE_EXTENSIONS;

@@ -72,7 +72,10 @@ export function subscribeAuthSession(onChange: () => void) {
 /** Calls a protected endpoint and rotates tokens once when access has expired. */
 export async function authenticatedApiRequest<T>(path: string, init?: RequestInit) {
   const session = getAuthSession();
-  if (!session) throw new ApiError("Please sign in to continue.", 401);
+  if (!session) {
+    redirectToSignIn();
+    return new Promise<never>(() => {});
+  }
 
   const call = (accessToken: string) =>
     apiRequest<T>(path, {
@@ -84,9 +87,26 @@ export async function authenticatedApiRequest<T>(path: string, init?: RequestIni
     return await call(session.accessToken);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    const refreshed = await refreshTokens(session.refreshToken);
-    saveAuthSession(refreshed);
-    return call(refreshed.tokens.accessToken);
+
+    // Access token rejected — attempt one silent refresh.
+    try {
+      const refreshed = await refreshTokens(session.refreshToken);
+      saveAuthSession(refreshed);
+      return call(refreshed.tokens.accessToken);
+    } catch {
+      // Refresh also failed (revoked/expired session) — force sign-out.
+      clearAuthSession();
+      redirectToSignIn();
+      // Return a never-resolving promise — the page is navigating away.
+      return new Promise<never>(() => {});
+    }
+  }
+}
+
+function redirectToSignIn() {
+  if (typeof window !== "undefined") {
+    const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = `/sign-in?mode=login&returnTo=${returnTo}`;
   }
 }
 

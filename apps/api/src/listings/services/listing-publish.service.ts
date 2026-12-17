@@ -1,6 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { PublishListingDto } from '../dto/publish-listing.dto.js';
 import { ListingStatus } from '../../generated/prisma/enums.js';
 import { ListingValidationService } from './listing-validation.service.js';
 
@@ -20,7 +19,7 @@ export class ListingPublishService {
     private readonly validation: ListingValidationService,
   ) {}
 
-  async publishListing(listingId: string, sellerId: string, _dto: PublishListingDto): Promise<PublishListingResult> {
+  async publishListing(listingId: string, sellerId: string, _legacyDto?: unknown): Promise<PublishListingResult> {
     this.logger.log(`[START] Publishing listing=${listingId} by seller=${sellerId}`);
 
     try {

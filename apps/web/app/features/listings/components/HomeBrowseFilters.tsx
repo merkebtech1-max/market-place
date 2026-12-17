@@ -39,7 +39,7 @@ export function HomeBrowseFilters({
 
   return (
     <div className="space-y-6">
-      <section aria-label={t("home.feedTitle", { location: subcity || defaultSubcity })}>
+      <section aria-label={t("home.feedTitle", { location: subcity || defaultSubcity || t("search.anyLocation") })}>
         <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
           <Select
             wrapperClassName="min-w-0 flex-1 basis-28 sm:basis-40"

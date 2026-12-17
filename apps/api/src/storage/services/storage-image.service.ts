@@ -10,12 +10,16 @@ import {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ListingStatus } from '../../generated/prisma/enums.js';
 import { ListingImageModel } from '../../generated/prisma/models/ListingImage.js';
-import { MAX_LISTING_IMAGES } from '../../listings/constants/listing-image.constants.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { MAX_LISTING_IMAGES } from '../constants/storage-image.constants.js';
+import { hasActiveTransaction } from '../../common/helpers/listing-transaction.js';
+import { listingScope } from '../storage-scope.js';
 import { PresignedUploadService, PresignedUploadResult } from './presigned-upload.service.js';
 import { VerifyUploadService } from './verify-upload.service.js';
 import { DeleteStorageObjectService } from './delete-storage-object.service.js';
 import { CreateUploadUrlDto } from '../dto/create-upload-url.dto.js';
 import { ConfirmUploadDto } from '../dto/confirm-upload.dto.js';
+import { ReorderStorageImagesDto } from '../dto/reorder-storage-images.dto.js';
 
 export interface RequestUploadUrlResult extends PresignedUploadResult {}
 
@@ -63,7 +67,7 @@ export class StorageImageService {
     }
 
     const result = await this.presignedUpload.generateUploadUrl(
-      dto.listingId,
+      listingScope(dto.listingId),
       dto.contentType,
       dto.fileSize,
     );
@@ -105,7 +109,7 @@ export class StorageImageService {
     // verifyObject also re-confirms the key prefix belongs to this listing,
     // guarding against key substitution (a user supplying a valid key from a
     // different listing they own or don't own).
-    await this.verifyUpload.verifyObject(dto.storageKey, dto.listingId);
+    await this.verifyUpload.verifyObject(dto.storageKey, listingScope(dto.listingId));
 
     // Concurrent-safe insertion: lock the listing row so simultaneous
     // confirmUpload calls are serialised. We re-count after acquiring the lock
@@ -114,12 +118,10 @@ export class StorageImageService {
     let image: ListingImageModel;
     try {
       image = await this.prisma.$transaction(async (tx) => {
-        // $queryRaw is used here (not $executeRaw) because SELECT returns rows.
-        // The FOR UPDATE clause locks the listing row for the duration of this
-        // transaction, serialising concurrent confirmUpload calls for the same listing.
-        await tx.$queryRaw`
-          SELECT id FROM "Listing" WHERE id = ${dto.listingId} FOR UPDATE
-        `;
+        // Reservation creation updates this same row. Taking the lock first
+        // serializes confirmation against reservation creation.
+        await this.lockListing(tx, dto.listingId);
+        await this.assertEditableAndOwned(dto.listingId, userId, tx);
 
         // Re-check idempotency inside the lock. The pre-transaction check
         // handles the common case cheaply, but two simultaneous requests can
@@ -228,14 +230,17 @@ export class StorageImageService {
     // DB deletion and position compaction run in a single transaction so the
     // listing never has a gap in its position sequence. The count is checked
     // inside the transaction after the row lock to prevent a race where two
-    // concurrent deletions both pass the minimum-one-image check outside.
+    // concurrent deletions both remove the last remaining photo.
     try {
       await this.prisma.$transaction(async (tx) => {
-        // $queryRaw — SELECT returns rows; FOR UPDATE serialises concurrent
-        // deletions for the same listing.
-        await tx.$queryRaw`
-          SELECT id FROM "Listing" WHERE id = ${image.listingId} FOR UPDATE
-        `;
+        // Use the same Listing row lock as reservation creation, then recheck
+        // transaction eligibility while that lock is held.
+        await this.lockListing(tx, image.listingId);
+        const currentStatus = await this.assertEditableAndOwned(
+          image.listingId,
+          userId,
+          tx,
+        );
 
         // Idempotency: a concurrent request may have already deleted this row
         // by the time we acquire the lock. If it's gone, the caller's intent
@@ -249,6 +254,20 @@ export class StorageImageService {
             `[IDEMPOTENT] deleteImage — image already deleted by concurrent request: imageId=${imageId}`,
           );
           return;
+        }
+
+        // Drafts may reach zero photos while being assembled, but a published
+        // listing must always keep at least one. Re-read the status inside the
+        // lock so a concurrent publish/delete cannot slip past this check.
+        if (currentStatus !== ListingStatus.DRAFT) {
+          const count = await tx.listingImage.count({
+            where: { listingId: image.listingId },
+          });
+          if (count <= 1) {
+            throw new BadRequestException(
+              'A published listing must keep at least one photo.',
+            );
+          }
         }
 
         await tx.listingImage.delete({ where: { id: imageId } });
@@ -297,13 +316,89 @@ export class StorageImageService {
     );
   }
 
+  // ─── Reorder images ────────────────────────────────────────────────────────
+
+  async reorderImages(
+    dto: ReorderStorageImagesDto,
+    userId: string,
+  ): Promise<ListingImageModel[]> {
+    this.logger.log(
+      `[START] reorderImages — listingId=${dto.listingId}, userId=${userId}`,
+    );
+
+    await this.assertEditableAndOwned(dto.listingId, userId);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockListing(tx, dto.listingId);
+        await this.assertEditableAndOwned(dto.listingId, userId, tx);
+
+        const existing = await tx.listingImage.findMany({
+          where: { listingId: dto.listingId },
+          orderBy: { position: 'asc' },
+        });
+
+        if (existing.length === 0) {
+          throw new BadRequestException('This listing has no images to reorder.');
+        }
+        if (dto.imageIds.length !== existing.length) {
+          throw new BadRequestException(
+            'The new order must include every image of the listing exactly once.',
+          );
+        }
+
+        const existingIds = new Set(existing.map((image) => image.id));
+        if (new Set(dto.imageIds).size !== dto.imageIds.length) {
+          throw new BadRequestException('The new order contains duplicate images.');
+        }
+        for (const imageId of dto.imageIds) {
+          if (!existingIds.has(imageId)) {
+            throw new BadRequestException(
+              `Image with ID ${imageId} is not part of this listing.`,
+            );
+          }
+        }
+
+        const updated: ListingImageModel[] = [];
+        for (let position = 0; position < dto.imageIds.length; position += 1) {
+          const image = await tx.listingImage.update({
+            where: { id: dto.imageIds[position] },
+            data: { position },
+          });
+          updated.push(image);
+        }
+
+        this.logger.log(
+          `[SUCCESS] reorderImages — listingId=${dto.listingId}, count=${updated.length}`,
+        );
+        return updated;
+      });
+    } catch (error) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof ForbiddenException ||
+        error instanceof NotFoundException
+      ) {
+        throw error;
+      }
+      this.logger.error(
+        `[ERROR] reorderImages failed — listingId=${dto.listingId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new InternalServerErrorException(
+        'Unable to reorder the images at this time. Please try again.',
+      );
+    }
+  }
+
   // ─── Shared helpers ─────────────────────────────────────────────────────────
 
   private async assertEditableAndOwned(
     listingId: string,
     userId: string,
-  ): Promise<void> {
-    const listing = await this.prisma.listing.findUnique({
+    db: Pick<Prisma.TransactionClient, 'listing' | 'reservation'> = this.prisma,
+  ): Promise<ListingStatus> {
+    const listing = await db.listing.findUnique({
       where: { id: listingId },
       select: { sellerId: true, status: true },
     });
@@ -316,8 +411,27 @@ export class StorageImageService {
         'You can only manage images on your own listings.',
       );
     }
-    if (listing.status !== ListingStatus.DRAFT) {
-      throw new BadRequestException('Only draft listings can be edited.');
+
+    // Published listings may still have their photos curated, but not while a
+    // transaction (reservation/dispute) is in progress.
+    if (await hasActiveTransaction(db, listingId)) {
+      throw new ConflictException(
+        'Listing photos cannot be changed while a transaction is in progress.',
+      );
+    }
+
+    return listing.status;
+  }
+
+  private async lockListing(
+    tx: Prisma.TransactionClient,
+    listingId: string,
+  ): Promise<void> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "Listing" WHERE id = ${listingId} FOR UPDATE
+    `;
+    if (rows.length === 0) {
+      throw new NotFoundException(`Listing ${listingId} not found.`);
     }
   }
 }

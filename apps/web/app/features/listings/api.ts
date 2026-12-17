@@ -1,7 +1,8 @@
-import type { Category } from "@/features/catalog/types";
+﻿import type { Category } from "@/features/catalog/types";
 import type { Listing, ListingCondition, SearchFilters } from "./types";
 import { apiRequest } from "@/lib/api";
 import { authenticatedApiRequest } from "@/lib/auth";
+import { storageImageUrl } from "@/lib/storage";
 
 type ApiImage = {
   id?: string;
@@ -64,23 +65,13 @@ type ListingPage = {
 };
 
 const categoryVisuals: Record<string, Pick<Category, "icon" | "imageUrl">> = {
-  "phones-tablets": { icon: "📱", imageUrl: "/phone/Screenshot 2026-09-06 222848.png" },
-  electronics: { icon: "🖥️", imageUrl: "/elecronics/Screenshot 2026-09-06 222355.png" },
-  vehicles: { icon: "🚗", imageUrl: "/vehicle/Screenshot 2026-09-06 153515.png" },
-  furniture: { icon: "🛋️", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
-  fashion: { icon: "👗", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221648.png" },
-  "kids-baby": { icon: "🧸", imageUrl: "/kids/Screenshot 2026-09-06 223530.png" },
+  "phones-tablets": { icon: "ðŸ“±", imageUrl: "/phone/Screenshot 2026-09-06 222848.png" },
+  electronics: { icon: "ðŸ–¥ï¸", imageUrl: "/elecronics/Screenshot 2026-09-06 222355.png" },
+  vehicles: { icon: "ðŸš—", imageUrl: "/vehicle/Screenshot 2026-09-06 153515.png" },
+  furniture: { icon: "ðŸ›‹ï¸", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
+  fashion: { icon: "ðŸ‘—", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221648.png" },
+  "kids-baby": { icon: "ðŸ§¸", imageUrl: "/kids/Screenshot 2026-09-06 223530.png" },
 };
-
-function assetUrl(storageKey: string | null | undefined): string {
-  if (!storageKey) return "/image/logo.jpg";
-  if (storageKey.startsWith("http://") || storageKey.startsWith("https://") || storageKey.startsWith("/")) {
-    return storageKey;
-  }
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api").replace(/\/$/, "");
-  const base = process.env.NEXT_PUBLIC_STORAGE_BASE_URL?.replace(/\/$/, "") ?? `${apiBase}/storage`;
-  return `${base}/${storageKey}`;
-}
 
 function condition(value: string): ListingCondition {
   return value.toLowerCase() as ListingCondition;
@@ -91,7 +82,7 @@ function seller(value: ApiSeller, city: string, subcity: string) {
     id: value.id,
     handle: value.id,
     displayName: value.displayName,
-    avatarUrl: value.avatarKey ? assetUrl(value.avatarKey) : undefined,
+    avatarUrl: value.avatarKey ? storageImageUrl(value.avatarKey) : undefined,
     city,
     subcity,
     ratingAvg: Number(value.ratingAvg),
@@ -119,7 +110,7 @@ export function cardToListing(value: ApiListingCard): Listing {
     city,
     subcity,
     images: value.thumbnail
-      ? [{ id: value.thumbnail.id ?? value.thumbnail.storageKey, url: assetUrl(value.thumbnail.storageKey), width: value.thumbnail.width ?? 1200, height: value.thumbnail.height ?? 900 }]
+      ? [{ id: value.thumbnail.id ?? value.thumbnail.storageKey, url: storageImageUrl(value.thumbnail.storageKey), width: value.thumbnail.width ?? 1200, height: value.thumbnail.height ?? 900 }]
       : [],
     seller: seller(value.seller, city, subcity),
     publishedAt: value.publishedAt,
@@ -139,7 +130,7 @@ function detailToListing(value: ApiListingDetail): Listing {
     landmark: value.landmark ?? undefined,
     images: value.images.map((image) => ({
       id: image.id ?? image.storageKey,
-      url: assetUrl(image.storageKey),
+      url: storageImageUrl(image.storageKey),
       width: image.width ?? 1200,
       height: image.height ?? 900,
     })),
@@ -193,7 +184,7 @@ export async function getCategories(): Promise<Category[]> {
     slug: category.slug,
     nameEn: category.nameEn,
     nameAm: category.nameAm,
-    icon: categoryVisuals[category.slug]?.icon ?? "📦",
+    icon: categoryVisuals[category.slug]?.icon ?? "ðŸ“¦",
     imageUrl: categoryVisuals[category.slug]?.imageUrl ?? "/image/logo.jpg",
     listingCount: 0,
   }));
@@ -236,22 +227,48 @@ export async function updateListingDraft(id: string, input: CreateListingInput) 
 }
 
 export async function uploadListingImage(id: string, file: File) {
-  const body = new FormData();
-  body.append("file", file);
-  return authenticatedApiRequest(`/listings/${id}/images`, { method: "POST", body });
+  const { uploadUrl, storageKey } = await authenticatedApiRequest<{
+    success: true;
+    uploadUrl: string;
+    storageKey: string;
+  }>("/storage/upload-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      listingId: id,
+      fileName: file.name,
+      contentType: file.type,
+      fileSize: file.size,
+    }),
+  });
+
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!uploadResponse.ok) {
+    throw new Error("Unable to upload the image. Please try again.");
+  }
+
+  return authenticatedApiRequest("/storage/confirm-upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ listingId: id, storageKey }),
+  });
 }
 
-export async function deleteListingImage(listingId: string, imageId: string) {
-  return authenticatedApiRequest(`/listings/${listingId}/images/${imageId}`, {
+export async function deleteListingImage(imageId: string) {
+  return authenticatedApiRequest(`/storage/${imageId}`, {
     method: "DELETE",
   });
 }
 
 export async function reorderListingImages(listingId: string, imageIds: string[]) {
-  return authenticatedApiRequest(`/listings/${listingId}/images/reorder`, {
+  return authenticatedApiRequest("/storage/reorder", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ imageIds }),
+    body: JSON.stringify({ listingId, imageIds }),
   });
 }
 
@@ -259,6 +276,6 @@ export async function publishListing(id: string) {
   return authenticatedApiRequest(`/listings/${id}/publish`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
   });
 }
+

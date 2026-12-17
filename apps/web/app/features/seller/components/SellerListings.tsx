@@ -16,6 +16,7 @@ import {
   getServerIsAuthenticated,
   subscribeAuthSession,
 } from "@/lib/auth";
+import { ApiError } from "@/lib/api";
 import { cn, formatETB, listingHref } from "@/lib/utils";
 import { deleteMyListing, publishDraft } from "../actions";
 import { getMyListings } from "../queries";
@@ -27,6 +28,9 @@ const STATUS_BADGE = {
   reserved: "reserved",
   sold: "primary",
 } as const;
+
+/** Drafts, live listings and expired listings can still be edited or deleted. */
+const MANAGEABLE_STATUSES = new Set(["draft", "active", "expired"]);
 
 export function SellerListings() {
   const { t, locale } = useLanguage();
@@ -74,13 +78,23 @@ export function SellerListings() {
     }
   };
 
-  const removeDraft = async (listing: SellerListing) => {
+  const removeListing = async (listing: SellerListing) => {
     if (!window.confirm(t("dashboard.deleteConfirm", { title: listing.title }))) return;
     setDeletingId(listing.id);
+    setNotice(null);
+    setError(null);
     try {
       await deleteMyListing(listing.id);
       setNotice(t("dashboard.deletedDone", { title: listing.title }));
       await load();
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError && cause.status === 409
+          ? t("dashboard.deleteBlocked")
+          : cause instanceof Error
+            ? cause.message
+            : "Unable to delete this listing.",
+      );
     } finally {
       setDeletingId(null);
     }
@@ -158,61 +172,68 @@ export function SellerListings() {
         <ul className="space-y-3">
           {data.items.map((l) => {
             const cover = l.images[0];
-            const canEdit = l.status !== "sold";
+            const canManage = MANAGEABLE_STATUSES.has(l.status);
+            const editHref = `/dashboard/listings/${l.id}/edit`;
+            const primaryHref = l.status === "draft" ? editHref : listingHref(l.id, l.title);
             return (
-              <li key={l.id} className="flex gap-3 rounded-card border border-border bg-surface p-3">
-                <Link href={listingHref(l.id, l.title)} className="shrink-0">
-                  {cover ? (
-                    <Image
-                      src={cover.url}
-                      alt=""
-                      width={96}
-                      height={96}
-                      className="h-20 w-20 rounded-control object-cover sm:h-24 sm:w-24"
-                    />
-                  ) : (
-                    <span className="block h-20 w-20 rounded-control bg-ink/5 sm:h-24 sm:w-24" />
-                  )}
-                </Link>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="line-clamp-2 text-sm font-semibold text-ink">{l.title}</p>
-                    <Badge variant={STATUS_BADGE[l.status as keyof typeof STATUS_BADGE] ?? "neutral"} className="shrink-0">
-                      {t(`dashboard.status.${l.status}`)}
-                    </Badge>
-                  </div>
-                  <p className="text-sm font-bold text-primary">{formatETB(l.priceCents, locale)}</p>
-                  <p className="text-xs text-ink-muted">
-                    {t("dashboard.stats", { views: l.viewCount, saves: l.saveCount })}
-                  </p>
-                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    {canEdit && (
-                      <ButtonLink href={`/dashboard/listings/${l.id}/edit`} variant="outline" size="sm">
-                        {t("dashboard.edit")}
-                      </ButtonLink>
+              <li key={l.id} className="rounded-card border border-border bg-surface p-3 transition hover:border-primary/20 hover:shadow-elevation-1">
+                <Link href={primaryHref} className="flex gap-3 rounded-control focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+                  <div className="shrink-0">
+                    {cover ? (
+                      <Image
+                        src={cover.url}
+                        alt=""
+                        width={96}
+                        height={96}
+                        className="h-20 w-20 rounded-control object-cover sm:h-24 sm:w-24"
+                      />
+                    ) : (
+                      <span className="block h-20 w-20 rounded-control bg-ink/5 sm:h-24 sm:w-24" />
                     )}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="line-clamp-2 text-sm font-semibold text-ink">{l.title}</p>
+                      <Badge variant={STATUS_BADGE[l.status as keyof typeof STATUS_BADGE] ?? "neutral"} className="shrink-0">
+                        {t(`dashboard.status.${l.status}`)}
+                      </Badge>
+                    </div>
+                    <p className="text-sm font-bold text-primary">{formatETB(l.priceCents, locale)}</p>
+                    <p className="text-xs text-ink-muted">
+                      {t("dashboard.stats", { views: l.viewCount, saves: l.saveCount })}
+                    </p>
                     {l.status === "draft" && (
-                      <>
-                        {l.images.length === 0 ? (
-                          <ButtonLink href={`/dashboard/listings/${l.id}/edit`} size="sm">
-                            Add photo
-                          </ButtonLink>
-                        ) : (
-                          <Button size="sm" disabled={publishingId === l.id} onClick={() => publish(l)}>
-                            {t("dashboard.publish")}
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={deletingId === l.id}
-                          onClick={() => removeDraft(l)}
-                        >
-                          {t("dashboard.delete")}
-                        </Button>
-                      </>
+                      <p className="pt-1 text-xs font-medium text-primary">Tap to continue editing</p>
                     )}
                   </div>
+                </Link>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-border/70 pt-3">
+                  {canManage && (
+                    <ButtonLink href={editHref} variant="outline" size="sm">
+                      {t("dashboard.edit")}
+                    </ButtonLink>
+                  )}
+                  {l.status === "draft" && (
+                    l.images.length === 0 ? (
+                      <ButtonLink href={editHref} size="sm">
+                        Add photo
+                      </ButtonLink>
+                    ) : (
+                      <Button size="sm" disabled={publishingId === l.id} onClick={() => publish(l)}>
+                        {t("dashboard.publish")}
+                      </Button>
+                    )
+                  )}
+                  {canManage && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={deletingId === l.id}
+                      onClick={() => removeListing(l)}
+                    >
+                      {t("dashboard.delete")}
+                    </Button>
+                  )}
                 </div>
               </li>
             );
