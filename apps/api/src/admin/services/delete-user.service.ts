@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { UserRole, UserStatus } from '../../generated/prisma/enums.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe summary returned after deleting a user. */
 export interface DeleteUserResult {
@@ -20,7 +21,10 @@ export interface DeleteUserResult {
 export class DeleteUserService {
   private readonly logger = new Logger(DeleteUserService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async deleteUser(moderatorId: string, userId: string): Promise<DeleteUserResult> {
     this.logger.log(`[START] Deleting user: user=${userId}, moderator=${moderatorId}`);
@@ -72,6 +76,10 @@ export class DeleteUserService {
     }
 
     this.logger.log(`[SUCCESS] Deleted user=${userId} by moderator=${moderatorId}`);
+
+    await this.notifications.notifySafe(userId, 'ACCOUNT_SUSPENDED', {
+      reason: 'Your account has been permanently deleted.',
+    });
 
     return result;
   }

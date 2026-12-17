@@ -10,6 +10,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ListingStatus, ReservationStatus, CompletionMethod } from '../../generated/prisma/enums.js';
 import { hashQrToken } from '../utils/qr-token.util.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe reservation representation returned to clients. */
 export interface ReservationResponse {
@@ -42,7 +43,10 @@ export interface ReservationCompletionResponse {
 export class ReservationLifecycleService {
   private readonly logger = new Logger(ReservationLifecycleService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /**
    * Cancel a reservation by the buyer who owns it.
@@ -82,6 +86,7 @@ export class ReservationLifecycleService {
           status: true,
           expiresAt: true,
           createdAt: true,
+          listing: { select: { title: true } },
         },
       });
 
@@ -170,6 +175,11 @@ export class ReservationLifecycleService {
         `[SUCCESS] Reservation cancelled: reservationId=${reservationId}, buyerId=${buyerId}, listingId=${reservation.listingId}`,
       );
 
+      await this.notifications.notifySafe(reservation.sellerId, 'RESERVATION_CANCELLED', {
+        listingTitle: reservation.listing?.title ?? '',
+        reason: 'The buyer cancelled the reservation.',
+      });
+
       return {
         id: cancelled!.id,
         listingId: cancelled!.listingId,
@@ -224,10 +234,12 @@ export class ReservationLifecycleService {
         select: {
           id: true,
           listingId: true,
+          buyerId: true,
           sellerId: true,
           status: true,
           expiresAt: true,
           qrConsumedAt: true,
+          listing: { select: { title: true } },
         },
       });
 
@@ -317,6 +329,10 @@ export class ReservationLifecycleService {
         `[SUCCESS] Reservation completed by QR: reservationId=${reservation.id}, sellerId=${sellerId}`,
       );
 
+      await this.notifications.notifySafe(reservation.buyerId, 'RESERVATION_COMPLETED', {
+        listingTitle: reservation.listing?.title ?? '',
+      });
+
       return {
         reservationId: completed.id,
         listingId: completed.listingId,
@@ -368,10 +384,12 @@ export class ReservationLifecycleService {
       select: {
         id: true,
         listingId: true,
+        buyerId: true,
         sellerId: true,
         status: true,
         expiresAt: true,
         qrConsumedAt: true,
+        listing: { select: { title: true } },
       },
     });
 
@@ -424,6 +442,15 @@ export class ReservationLifecycleService {
 
         if (transitioned) {
           completed += 1;
+          const listingTitle = candidate.listing?.title ?? '';
+          await Promise.all([
+            this.notifications.notifySafe(candidate.buyerId, 'RESERVATION_AUTO_COMPLETED', {
+              listingTitle,
+            }),
+            this.notifications.notifySafe(candidate.sellerId, 'RESERVATION_AUTO_COMPLETED', {
+              listingTitle,
+            }),
+          ]);
         } else {
           skipped += 1;
           this.logger.log(`Skipped reservation ${candidate.id}: already transitioned.`);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardBody } from "@/components/ui/Card";
 import { loginWithGoogle } from "@/features/auth/actions";
@@ -14,9 +14,14 @@ export default function GoogleAuthCallbackPage() {
   const t = useTranslations();
   const router = useRouter();
   const [error, setError] = useState("");
+  const ran = useRef(false);
 
   useEffect(() => {
-    let cancelled = false;
+    // Guard against React's double-invoke in dev (StrictMode / App Router).
+    // The PKCE code can only be exchanged once — a second attempt returns
+    // "invalid flow state" from Supabase and breaks the login.
+    if (ran.current) return;
+    ran.current = true;
 
     async function completeLogin() {
       try {
@@ -30,7 +35,6 @@ export default function GoogleAuthCallbackPage() {
         }
 
         const response = await loginWithGoogle(data.session.access_token);
-        if (cancelled) return;
 
         saveAuthSession(response);
         const storedReturnTo =
@@ -42,20 +46,15 @@ export default function GoogleAuthCallbackPage() {
             : "/home";
         router.replace(returnTo);
       } catch (callbackError) {
-        if (!cancelled) {
-          setError(
-            callbackError instanceof Error
-              ? callbackError.message
-              : t("auth.googleFailed"),
-          );
-        }
+        setError(
+          callbackError instanceof Error
+            ? callbackError.message
+            : t("auth.googleFailed"),
+        );
       }
     }
 
     void completeLogin();
-    return () => {
-      cancelled = true;
-    };
   }, [router, t]);
 
   return (

@@ -45,6 +45,7 @@ model User {
   sellerReservations Reservation[]          @relation("ReservationSeller")
   savedListings      SavedListing[]
   sessions           Session[]
+  notifications      Notification[]
   buyerThreads       Thread[]               @relation("ThreadBuyer")
   sellerThreads      Thread[]               @relation("ThreadSeller")
   city               Location?              @relation("UserCity", fields: [cityId], references: [id])
@@ -174,7 +175,7 @@ model Listing {
 model ListingImage {
   id         String  @id @default(uuid())
   listingId  String
-  storageKey String
+  storageKey String @unique
   width      Int?
   height     Int?
   blurhash   String?
@@ -394,6 +395,51 @@ model Report {
   @@index([targetType, targetId])
   @@index([status])
   @@index([listingId])
+}
+
+enum NotificationType {
+  LISTING_APPROVED
+  LISTING_REMOVED
+  LISTING_EXPIRING_SOON
+  LISTING_EXPIRED
+  RESERVATION_CREATED
+  RESERVATION_COMPLETED
+  RESERVATION_AUTO_COMPLETED
+  RESERVATION_CANCELLED
+  DISPUTE_OPENED
+  DISPUTE_RESOLVED
+  REFUND_PROCESSED
+  RATING_PROMPT
+  RATING_RECEIVED
+  REPORT_ACTIONED
+  SYSTEM
+  ACCOUNT_SUSPENDED
+  ACCOUNT_RESTORED
+  TERMS_VIOLATION
+}
+
+model Notification {
+  id     String           @id @default(uuid())
+  userId String
+  type   NotificationType
+
+  titleEn String
+  titleAm String
+  bodyEn  String
+  bodyAm  String
+
+  metadata Json? // deep-link IDs and frozen display values
+
+  isPersistent Boolean @default(false) // exempt from the retention sweep
+
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([isPersistent, readAt, createdAt])
 }
 
 model AuditLog {

@@ -1,38 +1,38 @@
-import { Injectable } from '@nestjs/common';
-import { CloudflareR2Service } from './cloudflare-r2.service.js';
-import { LocalStorageService } from './local-storage.service.js';
-import { ConfigService } from '@nestjs/config';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { R2ClientService } from './services/r2-client.service.js';
 
+/**
+ * Central facade for R2 storage operations.
+ * Handles server-side uploads and deletes. Presigned URL generation and
+ * verification live in their own dedicated services.
+ */
 @Injectable()
 export class StorageService {
-  private readonly provider: 'local' | 'r2';
+  constructor(private readonly r2: R2ClientService) {}
 
-  constructor(
-    private readonly cloudflareR2: CloudflareR2Service,
-    private readonly local: LocalStorageService,
-    config: ConfigService,
-  ) {
-    const defaultProvider = config.get<string>('NODE_ENV', 'development') === 'production' ? 'r2' : 'local';
-    this.provider = config.get<'local' | 'r2'>('STORAGE_PROVIDER', defaultProvider);
-  }
-
-  async upload(
-    storageKey: string,
-    buffer: Buffer,
-    contentType: string,
-  ): Promise<void> {
-    return this.provider === 'local'
-      ? this.local.upload(storageKey, buffer)
-      : this.cloudflareR2.upload(storageKey, buffer, contentType);
+  async upload(storageKey: string, buffer: Buffer, contentType: string): Promise<void> {
+    try {
+      await this.r2.client.send(
+        new PutObjectCommand({
+          Bucket: this.r2.bucket,
+          Key: storageKey,
+          Body: buffer,
+          ContentType: contentType,
+        }),
+      );
+    } catch {
+      throw new InternalServerErrorException('Failed to upload file.');
+    }
   }
 
   async delete(storageKey: string): Promise<void> {
-    return this.provider === 'local'
-      ? this.local.delete(storageKey)
-      : this.cloudflareR2.delete(storageKey);
-  }
-
-  async readLocal(storageKey: string) {
-    return this.local.read(storageKey);
+    try {
+      await this.r2.client.send(
+        new DeleteObjectCommand({ Bucket: this.r2.bucket, Key: storageKey }),
+      );
+    } catch {
+      throw new InternalServerErrorException('Failed to delete file.');
+    }
   }
 }

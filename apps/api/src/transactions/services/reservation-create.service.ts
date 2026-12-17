@@ -11,6 +11,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ListingStatus, ReservationStatus, UserStatus } from '../../generated/prisma/enums.js';
 import { getReservationDurationHours } from '../transactions.config.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe reservation representation returned to clients. */
 export interface ReservationResponse {
@@ -43,6 +44,7 @@ export class ReservationCreateService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async createReservation(
@@ -218,6 +220,9 @@ export class ReservationCreateService {
           this.logger.log(
             `[SUCCESS] Cancelled reservation reactivated: reservationId=${reactivated.id}, threadId=${threadId}`,
           );
+          await this.notifications.notifySafe(listing.sellerId, 'RESERVATION_CREATED', {
+            listingTitle: listing.title,
+          });
           return reactivated;
         }
 
@@ -296,6 +301,10 @@ export class ReservationCreateService {
       this.logger.log(
         `[SUCCESS] Reservation created: reservationId=${reservation.id}, buyerId=${buyerId}, listingId=${listingId}`,
       );
+
+      await this.notifications.notifySafe(listing.sellerId, 'RESERVATION_CREATED', {
+        listingTitle: listing.title,
+      });
 
       return {
         id: reservation.id,

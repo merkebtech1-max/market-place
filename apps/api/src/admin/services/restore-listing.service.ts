@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ListingStatus, UserStatus } from '../../generated/prisma/enums.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 const LISTING_LIFETIME_MS = 5 * 365 * 24 * 60 * 60 * 1000;
 
@@ -22,7 +23,10 @@ export interface RestoreListingResult {
 export class RestoreListingService {
   private readonly logger = new Logger(RestoreListingService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async restoreListing(moderatorId: string, listingId: string): Promise<RestoreListingResult> {
     this.logger.log(`[START] Restoring listing: listing=${listingId}, moderator=${moderatorId}`);
@@ -94,6 +98,10 @@ export class RestoreListingService {
     }
 
     this.logger.log(`[SUCCESS] Restored listing=${listingId} by moderator=${moderatorId}`);
+
+    await this.notifications.notifySafe(result.sellerId, 'LISTING_APPROVED', {
+      listingTitle: result.title,
+    });
 
     return result;
   }

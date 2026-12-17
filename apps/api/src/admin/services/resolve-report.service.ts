@@ -4,6 +4,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { ReportStatus, ReportTargetType, UserRole, UserStatus } from '../../generated/prisma/enums.js';
 import { ResolveReportDto, type ReportAction } from '../dto/resolve-report.dto.js';
 import { RemoveListingService } from './remove-listing.service.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** View of a handled report, including the action taken. */
 export interface ResolveReportResponse {
@@ -39,10 +40,14 @@ export class ResolveReportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly removeListingService: RemoveListingService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async resolveReport(moderatorId: string, reportId: string, dto: ResolveReportDto): Promise<ResolveReportResponse> {
     this.logger.log(`[START] Handling report: report=${reportId}, moderator=${moderatorId}, action=${dto.action}`);
+
+    // Capture side-effect data needed for post-transaction notifications.
+    let notifyTarget: { userId: string; listingTitle?: string } | null = null;
 
     const result = await this.prisma.$transaction(async (tx) => {
       const report = await tx.report.findUnique({
@@ -78,14 +83,18 @@ export class ResolveReportService {
       const finalStatus = dto.action === 'DISMISS' ? ReportStatus.DISMISSED : ReportStatus.RESOLVED;
 
       switch (dto.action) {
-        case 'REMOVE_LISTING':
-          await this.removeListingService.removeListingInTransaction(tx, moderatorId, report.targetId, report.id);
+        case 'REMOVE_LISTING': {
+          const removed = await this.removeListingService.removeListingInTransaction(tx, moderatorId, report.targetId, report.id);
+          notifyTarget = { userId: removed.sellerId, listingTitle: removed.title };
           break;
+        }
         case 'SUSPEND_USER':
           await this.suspendUser(tx, moderatorId, report);
+          notifyTarget = { userId: report.targetId };
           break;
         case 'DELETE_USER':
           await this.deleteUser(tx, moderatorId, report);
+          notifyTarget = { userId: report.targetId };
           break;
         case 'REMOVE_MESSAGE':
           await this.removeMessage(tx, moderatorId, report);
@@ -123,6 +132,24 @@ export class ResolveReportService {
     });
 
     this.logger.log(`[SUCCESS] Report ${reportId} -> ${dto.action} (${result.status}) by ${moderatorId}`);
+
+    const target = notifyTarget as { userId: string; listingTitle?: string } | null;
+    if (target) {
+      if (dto.action === 'REMOVE_LISTING' && target.listingTitle) {
+        await this.notifications.notifySafe(target.userId, 'LISTING_REMOVED', {
+          listingTitle: target.listingTitle,
+          reason: 'Your listing was removed following a report.',
+        });
+      } else if (dto.action === 'SUSPEND_USER') {
+        await this.notifications.notifySafe(target.userId, 'ACCOUNT_SUSPENDED', {
+          reason: 'Your account has been suspended following a report.',
+        });
+      } else if (dto.action === 'DELETE_USER') {
+        await this.notifications.notifySafe(target.userId, 'ACCOUNT_SUSPENDED', {
+          reason: 'Your account has been permanently deleted following a report.',
+        });
+      }
+    }
 
     return result;
   }

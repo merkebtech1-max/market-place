@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { authenticatedApiRequest } from "@/lib/auth";
+import { storageImageUrl } from "@/lib/storage";
 
 export interface AccountProfile {
   id: string;
@@ -24,10 +25,62 @@ export interface AccountProfile {
 
 export function accountAvatarUrl(avatarKey: string | null | undefined) {
   if (!avatarKey) return undefined;
-  if (/^https?:\/\//.test(avatarKey) || avatarKey.startsWith("/")) return avatarKey;
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api").replace(/\/$/, "");
-  const storageBase = process.env.NEXT_PUBLIC_STORAGE_BASE_URL?.replace(/\/$/, "") ?? `${apiBase}/storage`;
-  return `${storageBase}/${avatarKey}`;
+  return storageImageUrl(avatarKey);
+}
+
+export const PROFILE_IMAGE_MAX_SIZE = 3 * 1024 * 1024;
+const PROFILE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export function validateProfileImage(file: File) {
+  if (!PROFILE_IMAGE_TYPES.includes(file.type)) {
+    return "Choose a JPEG, PNG, or WebP image.";
+  }
+  if (file.size > PROFILE_IMAGE_MAX_SIZE) {
+    return "Profile photos must be 3 MB or smaller.";
+  }
+  return null;
+}
+
+/** Presign → direct R2 PUT → confirm, reusing the storage module endpoints. */
+export async function uploadProfileImage(file: File) {
+  const { uploadUrl, storageKey } = await authenticatedApiRequest<{
+    success: true;
+    uploadUrl: string;
+    storageKey: string;
+  }>("/storage/profile/upload-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fileName: file.name,
+      contentType: file.type,
+      fileSize: file.size,
+    }),
+  });
+
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!uploadResponse.ok) {
+    throw new Error("Unable to upload the photo. Please try again.");
+  }
+
+  const result = await authenticatedApiRequest<{ success: true; avatarKey: string }>(
+    "/storage/profile/confirm-upload",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ storageKey }),
+    }
+  );
+  window.dispatchEvent(new Event("merkeb:profile-updated"));
+  return result.avatarKey;
+}
+
+export async function deleteProfileImage() {
+  await authenticatedApiRequest("/storage/profile/avatar", { method: "DELETE" });
+  window.dispatchEvent(new Event("merkeb:profile-updated"));
 }
 
 export async function getAccountProfile() {
