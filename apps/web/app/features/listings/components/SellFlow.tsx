@@ -41,6 +41,12 @@ type SellDraft = {
   isNegotiable: boolean;
   acceptsSwap: boolean;
   condition: ListingCondition | "";
+  brand: string;
+  size: string;
+  material: string;
+  color: string;
+  model: string;
+  creator: string;
   city: string;
   subcity: string;
   landmark: string;
@@ -60,6 +66,12 @@ const emptyDraft: SellDraft = {
   isNegotiable: true,
   acceptsSwap: false,
   condition: "",
+  brand: "",
+  size: "",
+  material: "",
+  color: "",
+  model: "",
+  creator: "",
   city: "",
   subcity: "",
   landmark: "",
@@ -141,6 +153,16 @@ export function SellFlow() {
     () => availableCategories.find((c) => c.id === draft.categoryId) ?? null,
     [availableCategories, draft.categoryId]
   );
+  const isFashionCategory = selectedCategory?.slug === "fashion" || selectedCategory?.slug.includes("fashion") === true;
+  const isHomeCategory = selectedCategory?.slug === "home";
+  const isElectronicsCategory = selectedCategory?.slug === "electronics";
+  const isBooksCategory = selectedCategory?.slug === "books-media";
+  const isHobbiesCategory = selectedCategory?.slug === "hobbies-collectibles";
+  const isSportsCategory = selectedCategory?.slug === "sports";
+  const needsBrand = isFashionCategory || isElectronicsCategory || isHobbiesCategory || isSportsCategory;
+  const needsSize = isFashionCategory || isSportsCategory;
+  const needsMaterial = isHomeCategory;
+  const needsColor = isFashionCategory || isHomeCategory || isSportsCategory;
 
   const selectedCity = locations.find((location) => location.id === draft.city) ?? null;
   const selectedSubcity = selectedCity?.children?.find((location) => location.id === draft.subcity) ?? null;
@@ -158,17 +180,36 @@ export function SellFlow() {
     }
 
     if (current === "details") {
-      if (draft.title.trim().length < 4) nextErrors.title = t("sell.errors.title");
-      if (draft.description.trim().length < 20) nextErrors.description = t("sell.errors.description");
-      if (photos.length === 0) nextErrors.photos = "Add at least one photo.";
+      if (draft.title.trim().length < 4) {
+        nextErrors.title = t("sell.errors.title");
+      }
+
+      if (draft.description.trim().length < 20) {
+        nextErrors.description = t("sell.errors.description");
+      }
+
+      // R2 photo validation
+      if (photos.length === 0) {
+        nextErrors.photos = "Add at least one photo.";
+      }
+
+      // Listing details validation
+      if (!draft.condition) nextErrors.condition = t("sell.errors.condition");
+      if (needsBrand && !draft.brand.trim()) nextErrors.brand = t("sell.errors.brand");
+      if (needsSize && !draft.size) nextErrors.size = t("sell.errors.size");
+      if (needsMaterial && !draft.material.trim()) nextErrors.material = t("sell.errors.material");
+      if (needsColor && !draft.color.trim()) nextErrors.color = t("sell.errors.color");
+      if (isElectronicsCategory && !draft.model.trim()) nextErrors.model = t("sell.errors.model");
+      if (isBooksCategory && !draft.creator.trim()) nextErrors.creator = t("sell.errors.creator");
     }
 
     if (current === "pricing") {
       const price = Number(draft.priceEtb);
+
       if (!draft.priceEtb || Number.isNaN(price) || price < 0) {
         nextErrors.priceEtb = t("sell.errors.price");
       }
-      if (!draft.condition) nextErrors.condition = t("sell.errors.condition");
+
       if (!draft.city) nextErrors.city = t("sell.errors.city");
       if (!draft.subcity) nextErrors.subcity = t("sell.errors.subcity");
     }
@@ -249,7 +290,15 @@ export function SellFlow() {
         condition: draft.condition.toUpperCase(),
         priceCents: Math.round(Number(draft.priceEtb) * 100),
         isNegotiable: draft.isNegotiable,
-        attributes: { acceptsSwap: draft.acceptsSwap },
+        attributes: {
+          acceptsSwap: draft.acceptsSwap,
+          ...(needsBrand ? { brand: draft.brand.trim() } : {}),
+          ...(needsSize ? { size: draft.size } : {}),
+          ...(needsMaterial ? { material: draft.material.trim() } : {}),
+          ...(needsColor ? { color: draft.color.trim() } : {}),
+          ...(isElectronicsCategory ? { model: draft.model.trim() } : {}),
+          ...(isBooksCategory ? { creator: draft.creator.trim() } : {}),
+        },
         categoryId: draft.categoryId,
         cityId: draft.city,
         ...(draft.subcity ? { subcityId: draft.subcity } : {}),
@@ -350,8 +399,22 @@ export function SellFlow() {
                     key={cat.id}
                     type="button"
                     onClick={() => {
-                      patch({ categoryId: cat.id });
-                      setErrors((e) => ({ ...e, categoryId: undefined }));
+                      const fashion = cat.slug === "fashion" || cat.slug.includes("fashion");
+                      const home = cat.slug === "home";
+                      const electronics = cat.slug === "electronics";
+                      const books = cat.slug === "books-media";
+                      const hobbies = cat.slug === "hobbies-collectibles";
+                      const sports = cat.slug === "sports";
+                      patch({
+                        categoryId: cat.id,
+                        ...(!(fashion || electronics || hobbies || sports) ? { brand: "" } : {}),
+                        ...(!(fashion || sports) ? { size: "" } : {}),
+                        ...(!home ? { material: "" } : {}),
+                        ...(!(fashion || home || sports) ? { color: "" } : {}),
+                        ...(!electronics ? { model: "" } : {}),
+                        ...(!books ? { creator: "" } : {}),
+                      });
+                      setErrors({});
                     }}
                     className={cn(
                       "group relative overflow-hidden rounded-card border text-left transition-all",
@@ -502,6 +565,119 @@ export function SellFlow() {
               required
             />
 
+            {selectedCategory && (
+              <div className="grid gap-4 rounded-card border border-border bg-surface p-4 sm:grid-cols-2">
+                {needsBrand && (
+                  <Input
+                    label={isHobbiesCategory ? t("sell.maker") : t("sell.brand")}
+                    name="brand"
+                    value={draft.brand}
+                    onChange={(e) => patch({ brand: e.target.value })}
+                    placeholder={isHobbiesCategory ? t("sell.makerPlaceholder") : t("sell.brandPlaceholder")}
+                    error={errors.brand}
+                    maxLength={60}
+                    required
+                  />
+                )}
+                {needsSize && <div>
+                  <Select
+                    label={t("sell.size")}
+                    name="size"
+                    value={draft.size}
+                    onChange={(e) => patch({ size: e.target.value })}
+                    required
+                  >
+                    <option value="">{t("sell.sizePlaceholder")}</option>
+                    {["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "One size"].map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </Select>
+                  {errors.size && <p className="mt-1.5 text-xs font-medium text-danger">{errors.size}</p>}
+                </div>}
+                {needsMaterial && (
+                  <Input
+                    label={t("sell.material")}
+                    name="material"
+                    value={draft.material}
+                    onChange={(e) => patch({ material: e.target.value })}
+                    placeholder={t("sell.materialPlaceholder")}
+                    error={errors.material}
+                    maxLength={60}
+                    required
+                  />
+                )}
+                {needsColor && (
+                  <Input
+                    label={t("sell.color")}
+                    name="color"
+                    value={draft.color}
+                    onChange={(e) => patch({ color: e.target.value })}
+                    placeholder={t("sell.colorPlaceholder")}
+                    error={errors.color}
+                    maxLength={40}
+                    required
+                  />
+                )}
+                {isElectronicsCategory && (
+                  <Input
+                    label={t("sell.model")}
+                    name="model"
+                    value={draft.model}
+                    onChange={(e) => patch({ model: e.target.value })}
+                    placeholder={t("sell.modelPlaceholder")}
+                    error={errors.model}
+                    maxLength={80}
+                    required
+                  />
+                )}
+                {isBooksCategory && (
+                  <Input
+                    label={t("sell.creator")}
+                    name="creator"
+                    value={draft.creator}
+                    onChange={(e) => patch({ creator: e.target.value })}
+                    placeholder={t("sell.creatorPlaceholder")}
+                    error={errors.creator}
+                    maxLength={100}
+                    required
+                    wrapperClassName="sm:col-span-2"
+                  />
+                )}
+              </div>
+            )}
+
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium text-ink">{t("sell.condition")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {CONDITIONS.map((condition) => {
+                  const selected = draft.condition === condition;
+                  return (
+                    <button
+                      key={condition}
+                      type="button"
+                      onClick={() => {
+                        patch({ condition });
+                        setErrors((current) => ({ ...current, condition: undefined }));
+                      }}
+                      className={cn(
+                        "rounded-control border px-3 py-2 text-sm font-medium transition-colors",
+                        selected
+                          ? "border-primary bg-primary text-white"
+                          : "border-border bg-surface text-ink hover:border-primary/40"
+                      )}
+                    >
+                      {t(`condition.${condition}`)}
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.condition && (
+                <p role="alert" className="mt-1.5 text-xs font-medium text-danger">
+                  {errors.condition}
+                </p>
+              )}
+            </fieldset>
+
             <div className="flex flex-col gap-1.5">
               <label htmlFor="sell-description" className="text-sm font-medium text-ink">
                 {t("sell.description")}
@@ -572,38 +748,6 @@ export function SellFlow() {
                 {t("common.openToSwap")}
               </label>
             </div>
-
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium text-ink">{t("sell.condition")}</legend>
-              <div className="flex flex-wrap gap-2">
-                {CONDITIONS.map((c) => {
-                  const selected = draft.condition === c;
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => {
-                        patch({ condition: c });
-                        setErrors((e) => ({ ...e, condition: undefined }));
-                      }}
-                      className={cn(
-                        "rounded-control border px-3 py-2 text-sm font-medium transition-colors",
-                        selected
-                          ? "border-primary bg-primary text-white"
-                          : "border-border bg-surface text-ink hover:border-primary/40"
-                      )}
-                    >
-                      {t(`condition.${c}`)}
-                    </button>
-                  );
-                })}
-              </div>
-              {errors.condition && (
-                <p role="alert" className="mt-1.5 text-xs font-medium text-danger">
-                  {errors.condition}
-                </p>
-              )}
-            </fieldset>
 
             <div className="space-y-4 rounded-card border border-border bg-surface p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -716,6 +860,24 @@ export function SellFlow() {
                   )}
                 </p>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
+                  {needsBrand && (
+                      <div><dt className="text-ink-muted">{t("sell.brand")}</dt><dd className="font-medium text-ink">{draft.brand || "—"}</dd></div>
+                  )}
+                  {needsSize && (
+                      <div><dt className="text-ink-muted">{t("sell.size")}</dt><dd className="font-medium text-ink">{draft.size || "—"}</dd></div>
+                  )}
+                  {needsMaterial && (
+                    <div><dt className="text-ink-muted">{t("sell.material")}</dt><dd className="font-medium text-ink">{draft.material || "—"}</dd></div>
+                  )}
+                  {needsColor && (
+                      <div><dt className="text-ink-muted">{t("sell.color")}</dt><dd className="font-medium text-ink">{draft.color || "—"}</dd></div>
+                  )}
+                  {isElectronicsCategory && (
+                    <div><dt className="text-ink-muted">{t("sell.model")}</dt><dd className="font-medium text-ink">{draft.model || "—"}</dd></div>
+                  )}
+                  {isBooksCategory && (
+                    <div><dt className="text-ink-muted">{t("sell.creator")}</dt><dd className="font-medium text-ink">{draft.creator || "—"}</dd></div>
+                  )}
                   <div>
                     <dt className="text-ink-muted">{t("sell.condition")}</dt>
                     <dd className="font-medium text-ink">

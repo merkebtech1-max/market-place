@@ -3,17 +3,28 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ComponentType, type SVGProps } from "react";
 import { ButtonLink } from "@/components/ui/Button";
-import { AccountMenu } from "@/components/layout/AccountMenu";
+import { AccountMenu, AccountMenuContent } from "@/components/layout/AccountMenu";
 import {
   BellIcon,
+  BookmarkIcon,
   ChatIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
+  CloseIcon,
   HeartIcon,
   HelpCircleIcon,
+  HomeIcon,
+  MenuIcon,
+  PackageIcon,
+  SettingsIcon,
+  StarIcon,
+  TagIcon,
+  UserIcon,
+  UserPlusIcon,
 } from "@/components/ui/Icon";
+import { marketplaceCategories } from "@/features/catalog/components/CategoryCard";
 import { SearchInput } from "@/features/search/components/SearchInput";
 import { localeShortLabels, locales, type Locale } from "@/il8n/config";
 import { useLanguage, useTranslations } from "@/il8n/LanguageProvider";
@@ -95,19 +106,66 @@ function SupportButton() {
   );
 }
 
+const mobileCategoryIcons: ComponentType<SVGProps<SVGSVGElement>>[] = [
+  UserIcon,
+  UserIcon,
+  TagIcon,
+  UserPlusIcon,
+  HomeIcon,
+  SettingsIcon,
+  BookmarkIcon,
+  StarIcon,
+  PackageIcon,
+];
+
 export function Header() {
   const t = useTranslations();
   const pathname = usePathname();
   const isHome = pathname === "/home";
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { locale } = useLanguage();
   const isAuthenticated = useSyncExternalStore(
     subscribeAuthSession,
     getIsAuthenticated,
     getServerIsAuthenticated
   );
 
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [mobileMenuOpen]);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 shadow-elevation-1 backdrop-blur supports-backdrop-filter:bg-surface/90">
-      <div className="mx-auto flex h-16 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface shadow-elevation-1">
+      <div className="flex h-12 items-center justify-between px-2 md:hidden">
+        <Link href="/home" aria-label={t("nav.home")} className="flex items-center text-primary">
+          <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
+        </Link>
+        <div className="flex items-center">
+          {isAuthenticated && (
+            <>
+              <MessagesButton />
+              <NotificationsButton />
+              <SavedButton />
+            </>
+          )}
+          <button
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex h-10 w-10 items-center justify-center text-ink-muted"
+          >
+            <MenuIcon className="h-6 w-6" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mx-auto hidden h-16 min-w-0 max-w-7xl items-center gap-3 px-6 md:flex">
         {!isHome && (
           <Link
             href="/home"
@@ -120,18 +178,18 @@ export function Header() {
 
         <Link href="/home" className="flex min-w-0 shrink-0 items-center gap-2 font-bold text-primary">
           <Image
-            src="/image/logo.jpg"
+            src="/image/logo.png"
             alt={t("brand.name")}
             width={30}
             height={30}
-            className="rounded-control object-cover"
+            className="object-contain"
           />
           <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>
 
-        <SearchInput showCatalog className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
+        <SearchInput className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
 
-        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 lg:gap-1">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 lg:gap-2">
           {isAuthenticated ? (
             <>
               <span className="hidden md:contents">
@@ -142,13 +200,22 @@ export function Header() {
               <AccountMenu />
             </>
           ) : (
-            <ButtonLink href="/sign-in" variant="outline" size="sm" className="hidden md:inline-flex">
-              {t("header.signIn")}
+            <ButtonLink
+              href="/sign-in"
+              variant="outline"
+              size="sm"
+              className="hidden h-9 min-h-9 rounded-[7px] border-primary/75 bg-white px-3.5 text-[13px] font-normal text-primary shadow-none hover:bg-primary-soft/25 md:inline-flex"
+            >
+              {t("header.signUpOrLogIn")}
             </ButtonLink>
           )}
 
-          <ButtonLink href="/sell" size="sm" className="hidden px-3 sm:inline-flex">
-            {t("header.sellShort")}
+          <ButtonLink
+            href="/sell"
+            size="sm"
+            className="hidden h-9 min-h-9 rounded-[7px] bg-[#007782] px-3.5 text-[13px] font-semibold shadow-none hover:bg-[#006a74] sm:inline-flex"
+          >
+            {t("header.sellNow")}
           </ButtonLink>
 
           <span className="hidden md:contents">
@@ -158,9 +225,78 @@ export function Header() {
         </div>
       </div>
 
-      <div className="border-t border-border px-3 py-2 md:hidden">
-        <SearchInput />
+      <div className="px-2 pb-1.5 md:hidden">
+        <SearchInput mobileHeader placeholder={locale === "am" ? "እቃዎችን ይፈልጉ" : "Search for items"} />
       </div>
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-[70] h-dvh w-screen overflow-y-auto overscroll-contain bg-surface md:hidden">
+          <div className="flex h-12 items-center justify-between border-b border-border px-2">
+            <Link href="/home" onClick={() => setMobileMenuOpen(false)} aria-label={t("nav.home")}>
+              <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
+            </Link>
+            <div className="flex items-center">
+              {isAuthenticated && (
+                <>
+                  <MessagesButton />
+                  <NotificationsButton />
+                  <SavedButton />
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-10 w-10 items-center justify-center bg-paper text-ink-muted"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 border-b border-border p-3">
+            <ButtonLink href="/sell" fullWidth className="h-10 min-h-10 rounded-[7px] bg-[#007782] text-sm font-semibold">
+              {t("header.sellNow")}
+            </ButtonLink>
+            {!isAuthenticated && (
+              <ButtonLink href="/sign-in" variant="outline" fullWidth className="h-10 min-h-10 rounded-[7px] border-primary/70 text-sm text-primary">
+                {t("header.signUpOrLogIn")}
+              </ButtonLink>
+            )}
+            <Link href="/support" className="flex h-10 items-center justify-center text-sm font-medium text-primary">
+              Visit our Help Center
+            </Link>
+          </div>
+
+          <nav aria-label="Mobile categories" className="pt-8">
+            <p className="px-3 pb-3 text-xs text-ink-muted">Categories</p>
+            {marketplaceCategories.map((category, index) => {
+              const Icon = mobileCategoryIcons[index] ?? TagIcon;
+              return (
+                <Link
+                  key={category.en}
+                  href={category.href}
+                  className="flex h-12 items-center gap-3 border-b border-border px-4 text-sm text-ink-muted hover:bg-paper hover:text-ink"
+                >
+                  <Icon className="h-5 w-5 text-secondary" />
+                  {locale === "am" ? category.am : category.en}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {isAuthenticated && (
+            <section className="mt-8 border-t border-border pt-6">
+              <p className="px-3 pb-2 text-xs text-ink-muted">Account</p>
+              <AccountMenuContent hideHeaderDuplicates onNavigate={() => setMobileMenuOpen(false)} />
+            </section>
+          )}
+
+          <div className="border-t border-border p-3">
+            <LanguageSwitcher />
+          </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -12,11 +12,11 @@ export function AuthBrandBar() {
     <header className="relative z-20 flex h-14 items-center bg-transparent px-4 sm:px-6">
       <Link href="/" className="flex min-w-0 items-center gap-2 font-bold text-primary">
         <Image
-          src="/image/logo.jpg"
+          src="/image/logo.png"
           alt=""
           width={32}
           height={32}
-          className="shrink-0 rounded-control object-cover"
+          className="shrink-0 object-contain"
         />
         <span className="truncate text-base sm:text-lg">{t("brand.name")}</span>
       </Link>

@@ -1,9 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { ChevronDownIcon, SearchIcon } from "@/components/ui/Icon";
+import { SearchIcon } from "@/components/ui/Icon";
 import { useTranslations } from "@/il8n/LanguageProvider";
 import { cn } from "@/lib/utils";
 
@@ -18,14 +17,14 @@ export function SearchInput({
   className,
   defaultValue,
   placeholder,
-  showCatalog = false,
+  mobileHeader = false,
 }: {
   autoFocus?: boolean;
   className?: string;
   defaultValue?: string;
   /** Pass `""` to hide the hint text (used on the home hero). */
   placeholder?: string;
-  showCatalog?: boolean;
+  mobileHeader?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -45,18 +44,10 @@ export function SearchInput({
       role="search"
       className={cn(
         "flex h-11 items-stretch overflow-hidden rounded-control border border-transparent bg-paper transition-colors focus-within:border-primary focus-within:bg-surface",
+        mobileHeader && "h-10",
         className
       )}
     >
-      {showCatalog && (
-        <Link
-          href="/home#categories-nav"
-          className="hidden shrink-0 items-center gap-2 border-r border-border px-4 text-sm font-medium text-ink hover:bg-primary-soft/50 lg:flex"
-        >
-          {t("home.categoriesTitle")}
-          <ChevronDownIcon className="h-4 w-4 text-ink-muted" />
-        </Link>
-      )}
       <div className="flex min-w-0 flex-1 items-center gap-2 pl-3">
         <SearchIcon className="h-4 w-4 shrink-0 text-ink-muted" />
         <input
@@ -72,7 +63,10 @@ export function SearchInput({
       </div>
       <button
         type="submit"
-        className="tap-target flex shrink-0 items-center gap-1.5 border-l border-border bg-surface px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft sm:px-5"
+        className={cn(
+          "tap-target flex shrink-0 items-center gap-1.5 border-l border-border bg-surface px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-soft sm:px-5",
+          mobileHeader && "hidden"
+        )}
       >
         <SearchIcon className="h-4 w-4 sm:hidden" />
         <span className="hidden sm:inline">{t("nav.search")}</span>

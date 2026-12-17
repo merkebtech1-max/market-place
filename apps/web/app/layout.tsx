@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   description:
     "Buy and sell second-hand goods in your Ethiopian community — verified sellers, real prices, safe local meetups.",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/image/logo.png",
+    shortcut: "/image/logo.png",
+    apple: "/image/logo.png",
+  },
   // Discourage Google's translate prompt too — same reasoning as translate="no" below.
   other: { google: "notranslate" },
 };

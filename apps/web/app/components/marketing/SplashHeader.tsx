@@ -14,11 +14,11 @@ export function SplashHeader() {
     <header className="flex h-12 min-w-0 items-center justify-between gap-2 px-3 sm:h-14 sm:px-6">
       <Link href="/" className="flex min-w-0 shrink items-center gap-2 font-bold text-primary">
         <Image
-          src="/image/logo.jpg"
+          src="/image/logo.png"
           alt=""
           width={30}
           height={30}
-          className="shrink-0 rounded-control object-cover"
+          className="shrink-0 object-contain"
         />
         <span className="truncate text-base">{t("brand.name")}</span>
       </Link>

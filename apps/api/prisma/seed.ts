@@ -93,6 +93,45 @@ async function main() {
     },
   });
 
+  await prisma.category.upsert({
+    where: { slug: 'books-media' },
+    update: { nameEn: 'Books & Media', nameAm: 'መጻሕፍት እና ሚዲያ', sort: 7, isActive: true },
+    create: {
+      slug: 'books-media',
+      nameEn: 'Books & Media',
+      nameAm: 'መጻሕፍት እና ሚዲያ',
+      icon: 'books',
+      sort: 7,
+      isActive: true,
+    },
+  });
+
+  await prisma.category.upsert({
+    where: { slug: 'hobbies-collectibles' },
+    update: { nameEn: 'Hobbies & collectibles', nameAm: 'የትርፍ ጊዜ እና ስብስቦች', sort: 8, isActive: true },
+    create: {
+      slug: 'hobbies-collectibles',
+      nameEn: 'Hobbies & collectibles',
+      nameAm: 'የትርፍ ጊዜ እና ስብስቦች',
+      icon: 'hobbies',
+      sort: 8,
+      isActive: true,
+    },
+  });
+
+  await prisma.category.upsert({
+    where: { slug: 'sports' },
+    update: { nameEn: 'Sports', nameAm: 'ስፖርት', sort: 9, isActive: true },
+    create: {
+      slug: 'sports',
+      nameEn: 'Sports',
+      nameAm: 'ስፖርት',
+      icon: 'sports',
+      sort: 9,
+      isActive: true,
+    },
+  });
+
   // Electronics children
   const phones = await prisma.category.upsert({
     where: { slug: 'phones' },

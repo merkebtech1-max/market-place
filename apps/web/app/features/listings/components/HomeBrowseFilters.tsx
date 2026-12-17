@@ -40,7 +40,7 @@ export function HomeBrowseFilters({
   return (
     <div className="space-y-6">
       <section aria-label={t("home.feedTitle", { location: subcity || defaultSubcity || t("search.anyLocation") })}>
-        <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="mb-4 hidden flex-wrap items-center gap-2 sm:gap-3 md:flex">
           <Select
             wrapperClassName="min-w-0 flex-1 basis-28 sm:basis-40"
             value={subcity}
@@ -94,7 +94,7 @@ export function HomeBrowseFilters({
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 sm:gap-x-3 sm:gap-y-6 md:grid-cols-4 xl:grid-cols-5">
             {filtered.map((listing, i) => (
               <ListingCard key={listing.id} listing={listing} priority={i < 4} />
             ))}
