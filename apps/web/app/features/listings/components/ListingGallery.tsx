@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
@@ -9,14 +9,21 @@ import type { ListingImage } from "../types";
 export function ListingGallery({ images, title }: { images: ListingImage[]; title: string }) {
   const [mobileActive, setMobileActive] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const visible = images.slice(0, 5);
+  const visibleIndices = [
+    mobileActive,
+    ...images
+      .slice(0, 5)
+      .map((_, index) => index)
+      .filter((index) => index !== mobileActive)
+      .slice(0, 4),
+  ];
 
-  function moveLightbox(delta: number) {
+  const moveLightbox = useCallback((delta: number) => {
     setLightboxIndex((current) => {
       if (current === null || images.length === 0) return current;
       return (current + delta + images.length) % images.length;
     });
-  }
+  }, [images.length]);
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -32,7 +39,7 @@ export function ListingGallery({ images, title }: { images: ListingImage[]; titl
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [lightboxIndex, images.length]);
+  }, [lightboxIndex, moveLightbox]);
 
   if (images.length === 0) {
     return (
@@ -118,46 +125,56 @@ export function ListingGallery({ images, title }: { images: ListingImage[]; titl
       <div
         className={cn(
           "hidden h-[min(72vh,720px)] min-h-[520px] grid-rows-2 gap-2 overflow-hidden rounded-card lg:grid",
-          visible.length === 1
+          visibleIndices.length === 1
             ? "grid-cols-1"
-            : visible.length <= 3
+            : visibleIndices.length <= 3
               ? "grid-cols-[2fr_1fr]"
               : "grid-cols-[2fr_1fr_1fr]"
         )}
       >
-        {visible.map((image, index) => (
+        {visibleIndices.map((imageIndex, index) => {
+          const image = images[imageIndex]!;
+          const isFeatured = index === 0;
+          const hasHiddenImages = images.length > visibleIndices.length;
+
+          return (
           <button
             key={image.id}
             type="button"
-            onClick={() => setLightboxIndex(index)}
+            onClick={() => {
+              if (isFeatured) setLightboxIndex(imageIndex);
+              else setMobileActive(imageIndex);
+            }}
+            aria-label={isFeatured ? `Open photo ${imageIndex + 1}` : `Show photo ${imageIndex + 1}`}
             className={cn(
               "group relative overflow-hidden bg-ink/5 ring-1 ring-black/5",
               index === 0 ? "rounded-l-card" : "",
               index !== 0 && "rounded-none",
-              index === visible.length - 1 && visible.length > 1 ? "rounded-r-card" : "",
+              index === visibleIndices.length - 1 && visibleIndices.length > 1 ? "rounded-r-card" : "",
               index === 0 && "row-span-2",
-              visible.length === 2 && index === 1 && "row-span-2",
-              visible.length === 4 && index === 3 && "col-span-2"
+              visibleIndices.length === 2 && index === 1 && "row-span-2",
+              visibleIndices.length === 4 && index === 3 && "col-span-2"
             )}
           >
             <Image
               src={image.url}
-              alt={`${title} — photo ${index + 1} of ${images.length}`}
+              alt={`${title} — photo ${imageIndex + 1} of ${images.length}`}
               fill
               priority={index === 0}
               sizes={index === 0 ? "45vw" : "22vw"}
               className="object-cover transition-transform duration-300 group-hover:scale-[1.015]"
             />
-            {index === 4 && images.length > 5 && (
+            {index === visibleIndices.length - 1 && hasHiddenImages && (
               <span className="absolute inset-0 flex items-center justify-center bg-ink/45 text-2xl font-semibold text-white">
-                +{images.length - 5}
+                +{images.length - visibleIndices.length}
               </span>
             )}
             <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
-              {index + 1}/{images.length}
+              {imageIndex + 1}/{images.length}
             </span>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {lightboxIndex !== null && (
@@ -192,16 +209,32 @@ export function ListingGallery({ images, title }: { images: ListingImage[]; titl
               around it bubbles to the backdrop and closes the lightbox. */}
           <div className="flex h-full w-full items-center justify-center">
             <div
-              className="max-h-full max-w-full cursor-default"
-              onClick={(event) => event.stopPropagation()}
+              className="relative h-[calc(100dvh-16px)] w-[calc(100vw-32px)] cursor-default sm:w-[calc(100vw-120px)]"
+              onClick={(event) => {
+                const image = event.currentTarget.querySelector("img");
+                if (!image || !image.naturalWidth || !image.naturalHeight) return;
+
+                const bounds = image.getBoundingClientRect();
+                const scale = Math.min(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight);
+                const width = image.naturalWidth * scale;
+                const height = image.naturalHeight * scale;
+                const left = bounds.left + (bounds.width - width) / 2;
+                const top = bounds.top + (bounds.height - height) / 2;
+
+                if (
+                  event.clientX >= left && event.clientX <= left + width &&
+                  event.clientY >= top && event.clientY <= top + height
+                ) {
+                  event.stopPropagation();
+                }
+              }}
             >
               <Image
                 src={images[lightboxIndex]!.url}
                 alt={`${title} — photo ${lightboxIndex + 1} of ${images.length}`}
-                width={images[lightboxIndex]!.width}
-                height={images[lightboxIndex]!.height}
-                sizes="100vw"
-                className="max-h-full max-w-full object-contain"
+                fill
+                sizes="(max-width: 640px) calc(100vw - 32px), calc(100vw - 120px)"
+                className="object-contain"
               />
             </div>
           </div>
