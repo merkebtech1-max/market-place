@@ -1,6 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ListingStatus } from '../../generated/prisma/enums.js';
+import { hasActiveTransaction } from '../../common/helpers/listing-transaction.js';
 
 @Injectable()
 export class ListingDeleteService {
@@ -17,6 +18,14 @@ export class ListingDeleteService {
       if (!listing) throw new NotFoundException(`Listing with ID ${listingId} not found.`);
       if (listing.sellerId !== sellerId) throw new ForbiddenException('You can only delete your own listings.');
 
+      // A started transaction (active reservation or dispute) locks the listing.
+      // This is authoritative regardless of the listing's own status field.
+      if (await hasActiveTransaction(this.prisma, listingId)) {
+        throw new ConflictException(
+          'This listing has a transaction in progress and cannot be deleted.',
+        );
+      }
+
       const finalStatuses: ListingStatus[] = [ListingStatus.SOLD, ListingStatus.RESERVED, ListingStatus.REMOVED];
       if (finalStatuses.includes(listing.status as ListingStatus)) {
         throw new BadRequestException(
@@ -32,7 +41,7 @@ export class ListingDeleteService {
         this.logger.log(`[SUCCESS] Listing hard deleted: listingId=${listingId}`);
       }
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof ForbiddenException || error instanceof BadRequestException) throw error;
+      if (error instanceof NotFoundException || error instanceof ForbiddenException || error instanceof BadRequestException || error instanceof ConflictException) throw error;
       this.logger.error(`[ERROR] Failed to delete listing=${listingId} - ${error instanceof Error ? error.message : 'Unknown error'}`);
       throw new BadRequestException('Unable to delete your listing at this time. Please try again later.');
     }

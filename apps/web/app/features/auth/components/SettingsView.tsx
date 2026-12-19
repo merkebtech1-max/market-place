@@ -1,12 +1,20 @@
 "use client";
 
-import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
+import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { CheckIcon, ShieldIcon } from "@/components/ui/Icon";
+import { CameraIcon, CheckIcon, ShieldIcon } from "@/components/ui/Icon";
 import { getIsAuthenticated, getServerIsAuthenticated, subscribeAuthSession } from "@/lib/auth";
-import { accountAvatarUrl, updateAccountProfile, useAccountProfile } from "../profile";
+import { cn } from "@/lib/utils";
+import {
+  accountAvatarUrl,
+  deleteProfileImage,
+  updateAccountProfile,
+  uploadProfileImage,
+  useAccountProfile,
+  validateProfileImage,
+} from "../profile";
 
 export function SettingsView() {
   const isAuthenticated = useSyncExternalStore(subscribeAuthSession, getIsAuthenticated, getServerIsAuthenticated);
@@ -16,6 +24,21 @@ export function SettingsView() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoSaved, setPhotoSaved] = useState(false);
+
+  // Revoke the local preview only when it is replaced or the page unmounts.
+  const photoUrlRef = useRef<string | null>(null);
+  photoUrlRef.current = photo?.url ?? null;
+  useEffect(() => {
+    return () => {
+      if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
@@ -47,6 +70,51 @@ export function SettingsView() {
     }
   }
 
+  async function choosePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Allow picking the same file again after a failed or removed upload.
+    event.target.value = "";
+    if (!file) return;
+
+    const problem = validateProfileImage(file);
+    setPhotoError(problem);
+    setPhotoSaved(false);
+    if (problem) return;
+
+    if (photo) URL.revokeObjectURL(photo.url);
+    const url = URL.createObjectURL(file);
+    setPhoto({ url, file });
+    setPhotoBusy(true);
+    try {
+      await uploadProfileImage(file);
+      setPhotoSaved(true);
+      URL.revokeObjectURL(url);
+      setPhoto(null);
+    } catch (cause) {
+      setPhotoError(cause instanceof Error ? cause.message : "Unable to upload the photo.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function removePhoto() {
+    setPhotoBusy(true);
+    setPhotoError(null);
+    setPhotoSaved(false);
+    try {
+      await deleteProfileImage();
+      if (photo) {
+        URL.revokeObjectURL(photo.url);
+        setPhoto(null);
+      }
+      setPhotoSaved(true);
+    } catch (cause) {
+      setPhotoError(cause instanceof Error ? cause.message : "Unable to remove the photo.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   if (!profile) return <div className="h-72 animate-pulse rounded-card bg-ink/5" />;
 
   return (
@@ -74,8 +142,48 @@ export function SettingsView() {
             <p className="mt-1 text-sm text-ink-muted">Your current marketplace avatar</p>
           </div>
           <div className="flex items-center gap-4">
-            <Avatar name={profile.displayName} src={accountAvatarUrl(profile.avatarKey)} size="lg" />
-            <Button type="button" variant="outline" size="sm" disabled title="Photo uploads are not available yet">Choose photo</Button>
+            <Avatar
+              name={profile.displayName}
+              src={photo?.url ?? accountAvatarUrl(profile.avatarKey)}
+              size="lg"
+            />
+            <div className="flex flex-col gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={choosePhoto}
+                aria-label="Choose profile photo"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={photoBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <CameraIcon className="h-4 w-4" /> Choose photo
+                </Button>
+                {profile.avatarKey && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={photoBusy}
+                    onClick={removePhoto}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+              {(photoError || photoSaved) && (
+                <p className={cn("text-xs", photoError ? "text-danger" : "text-success")}>
+                  {photoError ?? "Photo saved"}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

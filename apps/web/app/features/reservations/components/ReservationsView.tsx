@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Container } from "@/components/layout/Container";
@@ -9,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PackageIcon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useLanguage } from "@/il8n/LanguageProvider";
+import { storageImageUrl } from "@/lib/storage";
 import { formatETB, listingHref } from "@/lib/utils";
 import { ReviewSheet } from "@/features/message/components/ReviewSheet";
 import { createRating } from "@/features/reviews/api";
@@ -111,43 +113,53 @@ export function ReservationsView() {
           <EmptyState icon={<PackageIcon />} title={t("reservation.empty")} />
         ) : (
           <ul className="space-y-3">
-            {items.map((item) => (
-              <li key={item.id} className="rounded-card border border-border bg-surface p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <Link href={listingHref(item.listing.id, item.listing.title)} className="font-semibold text-ink hover:text-primary">
-                      {item.listing.title}
+            {items.map((item) => {
+              const imageUrl = storageImageUrl(item.listing.firstImage?.storageKey);
+              return (
+                <li key={item.id} className="overflow-hidden rounded-card border border-border bg-surface">
+                  <div className="flex gap-3 p-3 sm:p-4">
+                    <Link href={listingHref(item.listing.id, item.listing.title)} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-control bg-ink/5 sm:h-28 sm:w-28">
+                      <Image src={imageUrl} alt={item.listing.title} fill sizes="112px" className="object-cover" />
                     </Link>
-                    <p className="text-sm font-bold text-primary">{formatETB(item.listing.priceCents, locale)}</p>
-                    <p className="text-xs text-ink-muted">{item.listing.seller.displayName}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link href={listingHref(item.listing.id, item.listing.title)} className="line-clamp-2 font-semibold text-ink hover:text-primary">
+                            {item.listing.title}
+                          </Link>
+                          <p className="mt-1 text-sm font-bold text-primary">{formatETB(item.listing.priceCents, locale)}</p>
+                          <p className="text-xs text-ink-muted">{item.listing.seller.displayName}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                          {t(`reservation.status.${item.status.toLowerCase()}`)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-ink-muted">
+                        {t("reservation.expires", { date: new Date(item.expiresAt).toLocaleString(locale === "am" ? "am-ET" : "en") })}
+                      </p>
+                      {item.status === "RESERVED" && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => showQr(item.id)} loading={busyId === item.id}>
+                            {t("reservation.showQr")}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => cancel(item.id)} disabled={busyId === item.id}>
+                            {t("reservation.cancel")}
+                          </Button>
+                        </div>
+                      )}
+                      {item.status === "COMPLETED" && !item.hasRated && (
+                        <Button className="mt-3" size="sm" onClick={() => setRatingReservation(item)}>
+                          {t("reservation.rateSeller")}
+                        </Button>
+                      )}
+                      {item.hasRated && (
+                        <p className="mt-3 text-sm font-medium text-success">{t("reservation.rated")}</p>
+                      )}
+                    </div>
                   </div>
-                  <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
-                    {t(`reservation.status.${item.status.toLowerCase()}`)}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-ink-muted">
-                  {t("reservation.expires", { date: new Date(item.expiresAt).toLocaleString(locale === "am" ? "am-ET" : "en") })}
-                </p>
-                {item.status === "RESERVED" && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => showQr(item.id)} loading={busyId === item.id}>
-                      {t("reservation.showQr")}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => cancel(item.id)} disabled={busyId === item.id}>
-                      {t("reservation.cancel")}
-                    </Button>
-                  </div>
-                )}
-                {item.status === "COMPLETED" && !item.hasRated && (
-                  <Button className="mt-3" size="sm" onClick={() => setRatingReservation(item)}>
-                    {t("reservation.rateSeller")}
-                  </Button>
-                )}
-                {item.hasRated && (
-                  <p className="mt-3 text-sm font-medium text-success">{t("reservation.rated")}</p>
-                )}
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -205,3 +217,4 @@ export function ReservationsView() {
     </Container>
   );
 }
+

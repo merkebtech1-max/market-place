@@ -36,10 +36,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * already held a token before the ban. Returns the payload which Passport attaches to req.user.
    */
   async validate(payload: TokenPayload): Promise<TokenPayload> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: { status: true },
-    });
+    const [user, session] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { status: true },
+      }),
+      this.prisma.session.findUnique({
+        where: { id: payload.sessionId },
+        select: { revokedAt: true, expiresAt: true },
+      }),
+    ]);
 
     if (!user) {
       this.logger.warn(`[AUTH] User no longer exists for token: userId=${payload.sub}`);
@@ -49,6 +55,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (isBannedStatus(user.status)) {
       this.logger.warn(`[AUTH] Banned user blocked from protected endpoint: userId=${payload.sub}`);
       throw new UnauthorizedException(BANNED_ACCOUNT_MESSAGE);
+    }
+
+    if (!session || session.revokedAt) {
+      this.logger.warn(`[AUTH] Revoked or missing session blocked: userId=${payload.sub} sessionId=${payload.sessionId}`);
+      throw new UnauthorizedException('Your session has ended. Please log in again.');
     }
 
     this.logger.log(`JWT validated for userId=${payload.sub} sessionId=${payload.sessionId}`);

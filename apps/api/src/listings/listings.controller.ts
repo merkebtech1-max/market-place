@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,18 +9,13 @@ import {
   Post,
   Headers,
   Query,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { CreateListingDto } from './dto/create-listing.dto.js';
 import { UpdateListingDto } from './dto/update-listing.dto.js';
-import { PublishListingDto } from './dto/publish-listing.dto.js';
 import { ListingQueryDto } from './dto/listing-query.dto.js';
 import { PaginationDto } from './dto/pagination.dto.js';
-import { ReorderListingImagesDto } from './dto/reorder-listing-images.dto.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { JwtTokenService } from '../auth/jwt/jwt-token.service.js';
 import type { TokenPayload } from '../auth/jwt/jwt-token.service.js';
@@ -32,7 +26,6 @@ import { ListingDiscoveryService } from './services/listing-discovery.service.js
 import { ListingDetailService } from './services/listing-detail.service.js';
 import { ListingSellerService } from './services/listing-seller.service.js';
 import { ListingDeleteService } from './services/listing-delete.service.js';
-import { ListingImageService } from './services/listing-image.service.js';
 import { ListingSavedService } from './services/listing-saved.service.js';
 
 @Controller('listings')
@@ -47,7 +40,6 @@ export class ListingsController {
     private readonly detailService: ListingDetailService,
     private readonly sellerService: ListingSellerService,
     private readonly deleteService: ListingDeleteService,
-    private readonly imageService: ListingImageService,
     private readonly savedService: ListingSavedService,
     private readonly jwtTokenService: JwtTokenService,
   ) {}
@@ -97,13 +89,9 @@ export class ListingsController {
 
   @Post(':id/publish')
   @UseGuards(AuthGuard('jwt'))
-  async publishListing(
-    @Param('id') id: string,
-    @Body() dto: PublishListingDto,
-    @CurrentUser() user: TokenPayload,
-  ) {
+  async publishListing(@Param('id') id: string, @CurrentUser() user: TokenPayload) {
     this.logger.log(`[REQUEST] POST /listings/${id}/publish - userId=${user.sub}`);
-    const result = await this.publishService.publishListing(id, user.sub, dto);
+    const result = await this.publishService.publishListing(id, user.sub);
     this.logger.log(`[RESPONSE] POST /listings/${id}/publish - expiresAt=${result.expiresAt.toISOString()}`);
     return { success: true, message: 'Listing published successfully', ...result };
   }
@@ -173,52 +161,4 @@ export class ListingsController {
     return { success: true, message: 'Listing deleted successfully' };
   }
 
-  @Post(':id/images')
-  @UseGuards(AuthGuard('jwt'))
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadImage(
-    @Param('id') id: string,
-    @UploadedFile() file: Express.Multer.File,
-    @CurrentUser() user: TokenPayload,
-  ) {
-    this.logger.log(`[REQUEST] POST /listings/${id}/images - userId=${user.sub}`);
-
-    if (!file) {
-      throw new BadRequestException('No file was supplied. Upload an image under the "file" field.');
-    }
-
-    const image = await this.imageService.addImage(id, user.sub, {
-      buffer: file.buffer,
-      mimetype: file.mimetype,
-      size: file.size,
-    });
-    this.logger.log(`[RESPONSE] POST /listings/${id}/images - imageId=${image.id}`);
-    return { success: true, message: 'Image uploaded successfully', image };
-  }
-
-  @Delete(':id/images/:imageId')
-  @UseGuards(AuthGuard('jwt'))
-  async deleteImage(
-    @Param('id') id: string,
-    @Param('imageId') imageId: string,
-    @CurrentUser() user: TokenPayload,
-  ) {
-    this.logger.log(`[REQUEST] DELETE /listings/${id}/images/${imageId} - userId=${user.sub}`);
-    await this.imageService.deleteImage(id, user.sub, imageId);
-    this.logger.log(`[RESPONSE] DELETE /listings/${id}/images/${imageId} - deleted`);
-    return { success: true, message: 'Image deleted successfully' };
-  }
-
-  @Patch(':id/images/reorder')
-  @UseGuards(AuthGuard('jwt'))
-  async reorderImages(
-    @Param('id') id: string,
-    @Body() dto: ReorderListingImagesDto,
-    @CurrentUser() user: TokenPayload,
-  ) {
-    this.logger.log(`[REQUEST] PATCH /listings/${id}/images/reorder - userId=${user.sub}, imageIds=${dto.imageIds.join(',')}`);
-    const images = await this.imageService.reorderImages(id, user.sub, dto.imageIds);
-    this.logger.log(`[RESPONSE] PATCH /listings/${id}/images/reorder - count=${images.length}`);
-    return { success: true, message: 'Images reordered successfully', images };
-  }
 }

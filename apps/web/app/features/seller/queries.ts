@@ -1,5 +1,6 @@
 import type { ListingCondition, ListingStatus } from "@/features/listings/types";
 import { authenticatedApiRequest } from "@/lib/auth";
+import { storageImageUrl } from "@/lib/storage";
 import type { SellerCounts, SellerListing, SellerTab } from "./types";
 
 type ApiSellerListing = {
@@ -24,15 +25,6 @@ type ApiSellerListing = {
   images: Array<{ id: string; storageKey: string; width: number | null; height: number | null }>;
 };
 
-function imageUrl(storageKey: string): string {
-  if (storageKey.startsWith("http://") || storageKey.startsWith("https://") || storageKey.startsWith("/")) {
-    return storageKey;
-  }
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api").replace(/\/$/, "");
-  const base = process.env.NEXT_PUBLIC_STORAGE_BASE_URL?.replace(/\/$/, "") ?? `${apiBase}/storage`;
-  return `${base}/${storageKey}`;
-}
-
 function toSellerListing(value: ApiSellerListing): SellerListing {
   const city = value.city.nameEn;
   const subcity = value.subcity?.nameEn ?? city;
@@ -52,7 +44,7 @@ function toSellerListing(value: ApiSellerListing): SellerListing {
     landmark: value.landmark ?? undefined,
     images: value.images.map((image) => ({
       id: image.id,
-      url: imageUrl(image.storageKey),
+      url: storageImageUrl(image.storageKey),
       width: image.width ?? 1200,
       height: image.height ?? 900,
     })),
@@ -105,3 +97,4 @@ export async function getMyListings(tab: SellerTab = "all") {
 export async function getMyListing(id: string) {
   return (await loadAll()).find((listing) => listing.id === id) ?? null;
 }
+
