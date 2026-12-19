@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { UserRole, UserStatus } from '../../generated/prisma/enums.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe summary returned after restoring a user. */
 export interface RestoreUserResult {
@@ -19,7 +20,10 @@ export interface RestoreUserResult {
 export class RestoreUserService {
   private readonly logger = new Logger(RestoreUserService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async restoreUser(moderatorId: string, userId: string): Promise<RestoreUserResult> {
     this.logger.log(`[START] Restoring user: user=${userId}, moderator=${moderatorId}`);
@@ -74,6 +78,8 @@ export class RestoreUserService {
     }
 
     this.logger.log(`[SUCCESS] Restored user=${userId} by moderator=${moderatorId}`);
+
+    await this.notifications.notifySafe(userId, 'ACCOUNT_RESTORED', {});
 
     return result;
   }

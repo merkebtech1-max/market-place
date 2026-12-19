@@ -11,6 +11,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { RatingRole, ReservationStatus, UserStatus } from '../../generated/prisma/enums.js';
 import { CreateRatingDto } from '../dto/create-rating.dto.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe rating representation returned to clients. */
 export interface RatingResponse {
@@ -32,7 +33,10 @@ export interface RatingResponse {
 export class RatingService {
   private readonly logger = new Logger(RatingService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async createRating(raterId: string, dto: CreateRatingDto): Promise<RatingResponse> {
     this.logger.log(`[START] Creating rating by rater=${raterId}, reservation=${dto.reservationId}`);
@@ -82,7 +86,7 @@ export class RatingService {
     // ── Atomic create + aggregate update ──────────────────────────────
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const rating = await this.prisma.$transaction(async (tx) => {
         // Serialize concurrent rating transactions for the same seller so
         // the aggregate computed below includes every committed rating plus
         // the one we're about to write — no stale read-then-write window.
@@ -134,6 +138,13 @@ export class RatingService {
           createdAt: rating.createdAt,
         };
       });
+
+      await this.notifications.notifySafe(reservation.sellerId, 'RATING_RECEIVED', {
+        rating: rating.stars,
+        comment: rating.comment ?? undefined,
+      });
+
+      return rating;
     } catch (error) {
       if (
         error instanceof NotFoundException ||

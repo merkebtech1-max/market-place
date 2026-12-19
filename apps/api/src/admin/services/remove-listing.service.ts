@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { ListingStatus } from '../../generated/prisma/enums.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe listing summary returned after removing a listing. */
 export interface RemoveListingResult {
@@ -31,7 +32,10 @@ const REMOVABLE_STATUSES: ListingStatus[] = [
 export class RemoveListingService {
   private readonly logger = new Logger(RemoveListingService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async removeListing(moderatorId: string, listingId: string): Promise<RemoveListingResult> {
     this.logger.log(`[START] Removing listing: listing=${listingId}, moderator=${moderatorId}`);
@@ -41,6 +45,11 @@ export class RemoveListingService {
     });
 
     this.logger.log(`[SUCCESS] Removed listing=${listingId} by moderator=${moderatorId}`);
+
+    await this.notifications.notifySafe(result.sellerId, 'LISTING_REMOVED', {
+      listingTitle: result.title,
+      reason: 'Your listing was removed by a moderator.',
+    });
 
     return result;
   }

@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { UserRole, UserStatus } from '../../generated/prisma/enums.js';
+import { NotificationsService } from '../../notifications/services/notifications.service.js';
 
 /** Safe summary returned after suspending a user. */
 export interface SuspendUserResult {
@@ -20,7 +21,10 @@ export interface SuspendUserResult {
 export class SuspendUserService {
   private readonly logger = new Logger(SuspendUserService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async suspendUser(moderatorId: string, userId: string): Promise<SuspendUserResult> {
     this.logger.log(`[START] Suspending user: user=${userId}, moderator=${moderatorId}`);
@@ -76,6 +80,10 @@ export class SuspendUserService {
     }
 
     this.logger.log(`[SUCCESS] Suspended user=${userId} by moderator=${moderatorId}`);
+
+    await this.notifications.notifySafe(userId, 'ACCOUNT_SUSPENDED', {
+      reason: 'Your account has been suspended by a moderator.',
+    });
 
     return result;
   }
