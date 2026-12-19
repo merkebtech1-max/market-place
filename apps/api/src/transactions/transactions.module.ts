@@ -8,11 +8,19 @@ import { ReservationLifecycleService } from './services/reservation-lifecycle.se
 import { ReservationListService } from './services/reservation-list.service.js';
 import { ReservationQrService } from './services/reservation-qr.service.js';
 import { ReservationPaymentService } from './services/reservation-payment.service.js';
+import { ReservationFeeService } from './services/reservation-fee.service.js';
 
 @Module({
   imports: [PrismaModule, AuthModule, NotificationsModule],
   controllers: [ReservationsController],
-  providers: [ReservationCreateService, ReservationLifecycleService, ReservationListService, ReservationQrService, ReservationPaymentService],
+  providers: [
+    ReservationCreateService,
+    ReservationLifecycleService,
+    ReservationListService,
+    ReservationQrService,
+    ReservationPaymentService,
+    ReservationFeeService,
+  ],
   exports: [ReservationLifecycleService],
 })
 export class TransactionsModule {}

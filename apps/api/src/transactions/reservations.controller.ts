@@ -6,10 +6,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { TokenPayload } from '../auth/jwt/jwt-token.service.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
 import { ScanQrDto } from './dto/scan-qr.dto.js';
-import {
-  ReservationCreateService,
-  type ReservationResponse,
-} from './services/reservation-create.service.js';
+import type { ReservationResponse } from './services/reservation-create.service.js';
 import {
   ReservationLifecycleService,
   type ReservationCompletionResponse,
@@ -34,7 +31,6 @@ export class ReservationsController {
   private readonly logger = new Logger(ReservationsController.name);
 
   constructor(
-    private readonly reservationCreateService: ReservationCreateService,
     private readonly reservationLifecycleService: ReservationLifecycleService,
     private readonly reservationListService: ReservationListService,
     private readonly reservationQrService: ReservationQrService,
@@ -117,24 +113,6 @@ export class ReservationsController {
     const data = await this.reservationLifecycleService.completeReservationByQr(user.sub, dto.token);
     this.logger.log(`[RESPONSE] POST /transactions/reservations/scan-qr - reservationId=${data.reservationId}`);
     return { success: true, data };
-  }
-
-  @Post()
-  @UseGuards(AuthGuard('jwt'))
-  async createReservation(
-    @Body() dto: CreateReservationDto,
-    @CurrentUser() user: TokenPayload,
-  ): Promise<{ success: true; message: string; data: ReservationResponse }> {
-    this.logger.log(
-      `[REQUEST] POST /transactions/reservations - userId=${user.sub}, listingId=${dto.listingId}`,
-    );
-    const reservation = await this.reservationCreateService.createReservation(user.sub, dto.listingId, dto.threadId);
-    this.logger.log(`[RESPONSE] POST /transactions/reservations - reservationId=${reservation.id}`);
-    return {
-      success: true,
-      message: 'Listing reserved successfully',
-      data: reservation,
-    };
   }
 
   @Post(':id/cancel')

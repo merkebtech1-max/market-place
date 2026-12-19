@@ -9,9 +9,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ListingStatus, ReservationStatus, UserStatus } from '../../generated/prisma/enums.js';
+import {
+  ListingStatus,
+  ReservationStatus,
+  UserStatus,
+} from '../../generated/prisma/enums.js';
 import { getReservationDurationHours } from '../transactions.config.js';
 import { NotificationsService } from '../../notifications/services/notifications.service.js';
+import type { ReservationFeeQuote } from './reservation-fee.service.js';
 
 /** Safe reservation representation returned to clients. */
 export interface ReservationResponse {
@@ -51,6 +56,10 @@ export class ReservationCreateService {
     buyerId: string,
     listingId: string,
     threadId: string,
+    commission?: Pick<
+      ReservationFeeQuote,
+      'commissionTierId' | 'commissionCents'
+    >,
   ): Promise<ReservationResponse> {
     this.logger.log(
       `[START] Creating reservation for listing=${listingId}, thread=${threadId}, buyer=${buyerId}`,
@@ -83,7 +92,9 @@ export class ReservationCreateService {
         throw new NotFoundException('Buyer account not found.');
       }
       if (buyer.status !== UserStatus.ACTIVE) {
-        throw new BadRequestException('Your account is not active, so you cannot make a reservation.');
+        throw new BadRequestException(
+          'Your account is not active, so you cannot make a reservation.',
+        );
       }
 
       // Listing must exist
@@ -93,12 +104,16 @@ export class ReservationCreateService {
 
       // Listing must be ACTIVE
       if (listing.status !== ListingStatus.ACTIVE) {
-        throw new ConflictException('This listing is not available for reservation.');
+        throw new ConflictException(
+          'This listing is not available for reservation.',
+        );
       }
 
       // Listing must not be expired
       if (!listing.expiresAt || listing.expiresAt <= now) {
-        throw new BadRequestException('This listing has expired and can no longer be reserved.');
+        throw new BadRequestException(
+          'This listing has expired and can no longer be reserved.',
+        );
       }
 
       // Seller must be ACTIVE
@@ -118,17 +133,23 @@ export class ReservationCreateService {
 
       // Thread must belong to this listing
       if (thread.listingId !== listingId) {
-        throw new BadRequestException('This conversation does not belong to the specified listing.');
+        throw new BadRequestException(
+          'This conversation does not belong to the specified listing.',
+        );
       }
 
       // Buyer must be the thread's buyer
       if (thread.buyerId !== buyerId) {
-        throw new BadRequestException('You are not the buyer in this conversation.');
+        throw new BadRequestException(
+          'You are not the buyer in this conversation.',
+        );
       }
 
       // Thread seller must match the listing's seller
       if (thread.sellerId !== listing.sellerId) {
-        throw new BadRequestException('The seller in this conversation does not match the listing seller.');
+        throw new BadRequestException(
+          'The seller in this conversation does not match the listing seller.',
+        );
       }
 
       // ── Check for existing reservation on this thread ─────────────
@@ -165,7 +186,9 @@ export class ReservationCreateService {
 
         if (existingReservation.status === ReservationStatus.CANCELLED) {
           const durationHours = getReservationDurationHours(this.config);
-          const expiresAt = new Date(now.getTime() + durationHours * 60 * 60 * 1000);
+          const expiresAt = new Date(
+            now.getTime() + durationHours * 60 * 60 * 1000,
+          );
           const reactivated = await this.prisma.$transaction(async (tx) => {
             const listingUpdate = await tx.listing.updateMany({
               where: {
@@ -220,9 +243,13 @@ export class ReservationCreateService {
           this.logger.log(
             `[SUCCESS] Cancelled reservation reactivated: reservationId=${reactivated.id}, threadId=${threadId}`,
           );
-          await this.notifications.notifySafe(listing.sellerId, 'RESERVATION_CREATED', {
-            listingTitle: listing.title,
-          });
+          await this.notifications.notifySafe(
+            listing.sellerId,
+            'RESERVATION_CREATED',
+            {
+              listingTitle: listing.title,
+            },
+          );
           return reactivated;
         }
 
@@ -235,7 +262,9 @@ export class ReservationCreateService {
       // ── Calculate expiration ──────────────────────────────────────
 
       const durationHours = getReservationDurationHours(this.config);
-      const expiresAt = new Date(now.getTime() + durationHours * 60 * 60 * 1000);
+      const expiresAt = new Date(
+        now.getTime() + durationHours * 60 * 60 * 1000,
+      );
 
       // ── Atomic transaction ────────────────────────────────────────
 
@@ -269,14 +298,18 @@ export class ReservationCreateService {
               status: ReservationStatus.RESERVED,
               expiresAt,
               completionMethod: null,
-              // commissionTierId and commissionCents are null until payment integration
+              commissionTierId: commission?.commissionTierId,
+              commissionCents: commission?.commissionCents,
             },
           });
         } catch (error) {
           // P2002 = unique constraint on threadId fired because a concurrent
           // request already created a reservation for this thread.
           // Re-read and return the existing one (idempotent).
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+          ) {
             const raced = await tx.reservation.findUnique({
               where: { threadId },
               select: {
@@ -290,7 +323,9 @@ export class ReservationCreateService {
               },
             });
             if (raced) {
-              this.logger.log(`[SUCCESS] Concurrent request yielded existing reservation: reservationId=${raced.id}, threadId=${threadId}`);
+              this.logger.log(
+                `[SUCCESS] Concurrent request yielded existing reservation: reservationId=${raced.id}, threadId=${threadId}`,
+              );
               return raced;
             }
           }
@@ -302,9 +337,13 @@ export class ReservationCreateService {
         `[SUCCESS] Reservation created: reservationId=${reservation.id}, buyerId=${buyerId}, listingId=${listingId}`,
       );
 
-      await this.notifications.notifySafe(listing.sellerId, 'RESERVATION_CREATED', {
-        listingTitle: listing.title,
-      });
+      await this.notifications.notifySafe(
+        listing.sellerId,
+        'RESERVATION_CREATED',
+        {
+          listingTitle: listing.title,
+        },
+      );
 
       return {
         id: reservation.id,
