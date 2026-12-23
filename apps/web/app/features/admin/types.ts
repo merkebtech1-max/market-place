@@ -12,6 +12,16 @@ export interface Pagination {
   totalPages: number;
 }
 
+export interface ReservationFeeTier {
+  id: string;
+  minPriceCents: number;
+  maxPriceCents: number | null;
+  percentageBps: number;
+  minFeeCents: number | null;
+  maxFeeCents: number | null;
+  isActive: boolean;
+}
+
 export interface AdminOverview {
   users: { total: number; active: number; suspended: number; deleted: number };
   listings: Record<"total" | "draft" | "pendingReview" | "active" | "reserved" | "sold" | "expired" | "removed", number>;
@@ -42,6 +52,13 @@ export interface AdminListing {
   city: { nameEn: string; nameAm: string } | null;
 }
 
+export interface AdminListingDetail extends AdminListing {
+  description: string;
+  subcity: AdminListing["city"];
+  images: { storageKey: string; position: number }[];
+  reportSummary: ReportHistory;
+}
+
 export interface AdminReport {
   id: string;
   targetType: ReportTargetType;
@@ -52,6 +69,29 @@ export interface AdminReport {
   createdAt: string;
   reporter: { id: string; displayName: string; status: UserStatus };
   target: Record<string, unknown> | null;
+}
+
+type ReportHistory = { total: number; pending: number };
+
+export interface AdminReportDetail extends Omit<AdminReport, "target"> {
+  resolution: string | null;
+  target:
+    | {
+        listing: Pick<AdminListing, "title" | "priceCents" | "status" | "condition"> & { description: string };
+        seller: { displayName: string | null } | null;
+        reportSummary: ReportHistory;
+      }
+    | {
+        user: Pick<AdminUser, "displayName" | "role" | "status"> & { bio: string | null };
+        activity: AdminUser["activity"];
+        reportSummary: ReportHistory;
+      }
+    | {
+        message: { id: string; body: string; sender: { displayName: string } };
+        thread: { listingTitle: string | null } | null;
+        conversation: { id: string; body: string; createdAt: string; sender: { displayName: string } }[];
+      }
+    | null;
 }
 
 export interface AuditLogEntry {

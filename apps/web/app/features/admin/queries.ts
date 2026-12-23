@@ -1,14 +1,17 @@
 import { authenticatedApiRequest } from "@/lib/auth";
 import type {
   AdminListing,
+  AdminListingDetail,
   AdminOverview,
   AdminReport,
+  AdminReportDetail,
   AdminUser,
   AuditLogEntry,
   PageResponse,
   ReportAction,
   ReportStatus,
   ReportTargetType,
+  ReservationFeeTier,
 } from "./types";
 
 function queryString(values: Record<string, string | number | undefined>) {
@@ -25,6 +28,14 @@ export async function getAdminOverview() {
   return response.data;
 }
 
+export async function getReservationFeeTiers() {
+  const response = await authenticatedApiRequest<{ success: true; data: ReservationFeeTier[] }>(
+    "/admin/pricing/reservation-fee-tiers",
+    { cache: "no-store" }
+  );
+  return response.data;
+}
+
 export async function getAdminReports(status: ReportStatus = "PENDING", targetType?: ReportTargetType) {
   const response = await authenticatedApiRequest<{ success: true; data: AdminReport[] }>(
     `/admin/reports${queryString({ status, targetType })}`,
@@ -33,23 +44,39 @@ export async function getAdminReports(status: ReportStatus = "PENDING", targetTy
   return response.data;
 }
 
-export async function getAdminUsers(search = "", status = "ALL") {
+export async function getAdminReportDetail(reportId: string) {
+  const response = await authenticatedApiRequest<{ success: true; data: AdminReportDetail }>(
+    `/admin/reports/${encodeURIComponent(reportId)}`,
+    { cache: "no-store" }
+  );
+  return response.data;
+}
+
+export async function getAdminUsers(search: string, status: AdminUser["status"] | "ALL", role: AdminUser["role"] | "ALL", page: number) {
   return authenticatedApiRequest<PageResponse<AdminUser>>(
-    `/admin/users${queryString({ search: search || undefined, status, limit: 50 })}`,
+    `/admin/users${queryString({ search: search.trim(), status, role, page, limit: 20 })}`,
     { cache: "no-store" }
   );
 }
 
-export async function getAdminListings(search = "", status = "ALL") {
+export async function getAdminListings(search: string, status: AdminListing["status"] | "ALL", page: number) {
   return authenticatedApiRequest<PageResponse<AdminListing>>(
-    `/admin/listings${queryString({ search: search || undefined, status, limit: 50 })}`,
+    `/admin/listings${queryString({ search: search.trim(), status, page, limit: 20 })}`,
     { cache: "no-store" }
   );
 }
 
-export async function getAdminAuditLogs(action = "") {
+export async function getAdminListingDetail(listingId: string) {
+  const response = await authenticatedApiRequest<{ success: true; data: AdminListingDetail }>(
+    `/admin/listings/${encodeURIComponent(listingId)}`,
+    { cache: "no-store" }
+  );
+  return response.data;
+}
+
+export async function getAdminAuditLogs(filters: { action?: string; actorId?: string; from?: string; to?: string }, page: number, limit = 20) {
   return authenticatedApiRequest<PageResponse<AuditLogEntry>>(
-    `/admin/audit-logs${queryString({ action: action || undefined, limit: 50 })}`,
+    `/admin/audit-logs${queryString({ ...filters, page, limit })}`,
     { cache: "no-store" }
   );
 }
