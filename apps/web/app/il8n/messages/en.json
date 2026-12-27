@@ -172,6 +172,11 @@
     "signInRequired": "Sign in to publish your listing. Your draft stays on this screen until you continue.",
     "continue": "Continue",
     "publish": "Publish listing",
+    "saveDraft": "Save draft",
+    "draftPhotoHint": "Photos are optional for drafts. Add at least one before publishing.",
+    "photoRequiredToPublish": "Add at least one photo before publishing.",
+    "draftSaveFailed": "Unable to save the draft.",
+    "publishFailed": "Unable to publish the listing.",
     "successTitle": "Listing submitted",
     "successBody": "Your item is ready for review. It will appear in search once approved.",
     "backHome": "Back to home",
@@ -289,6 +294,7 @@
     "offlineBody": "Some content may be out of date until you're back online."
   },
   "chat": {
+    "options": "Conversation options",
     "title": "Messages",
     "back": "Back",
     "tab": {
@@ -347,6 +353,8 @@
     "startChat": "Say hello and start the conversation"
   },
   "report": {
+    "messageCta": "Report message",
+    "userCta": "Report user",
     "short": "Report",
     "title": "Report",
     "subtitle": "Our moderators will review this.",
@@ -428,9 +436,15 @@
       "settings": "Settings"
     },
     "markAllRead": "Mark all read",
+    "markRead": "Mark as read",
+    "loadMore": "Load more",
+    "loadError": "Couldn’t load notifications.",
+    "readError": "Couldn’t mark notifications as read. Try again.",
+    "retry": "Try again",
+    "bellUnread": "Notifications ({count} unread)",
     "unread": "Unread",
     "emptyTitle": "You're all caught up",
-    "emptyBody": "Offers, messages and price drops will show up here.",
+    "emptyBody": "Updates about your marketplace activity will show up here.",
     "prefs": "What to notify me about",
     "types": {
       "message": "New messages",

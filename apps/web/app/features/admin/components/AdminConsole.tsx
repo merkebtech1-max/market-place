@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { ApiError } from "@/lib/api";
 import { storageImageUrl } from "@/lib/storage";
 import { formatETB } from "@/lib/utils";
+import { AdminReservations } from "./AdminReservations";
 import {
   getAdminAuditLogs,
   getAdminListingDetail,
@@ -35,10 +36,11 @@ import type {
   PageResponse,
   ReportAction,
   ReportStatus,
+  ReportTargetType,
   ReservationFeeTier,
 } from "../types";
 
-export type AdminSection = "overview" | "moderation" | "users" | "audit" | "pricing";
+export type AdminSection = "overview" | "moderation" | "users" | "audit" | "pricing" | "reservations";
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 401) return "Sign in with a moderator or administrator account to continue.";
@@ -176,6 +178,7 @@ function OverviewPanel() {
             </div>
             <p className="mt-3 break-all text-2xl font-semibold tracking-tight text-ink tabular-nums sm:text-3xl">{value.toLocaleString()}</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted sm:text-sm">{detail}</p>
+            {title === "Reservations" && <Link href="/admin/reservations" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">View reservations</Link>}
           </article>
         ))}
       </div>
@@ -303,27 +306,39 @@ function ReportReview({ reportId, close, onResolved }: { reportId: string; close
 
 function ReportsPanel() {
   const [status, setStatus] = useState<ReportStatus>("PENDING");
+  const [targetType, setTargetType] = useState<ReportTargetType | "">("");
+  const [revision, setRevision] = useState(0);
   const [reports, setReports] = useState<AdminReport[]>();
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
-  const load = useCallback(async () => {
-    try { const next = await getAdminReports(status); setError(""); setReports(next); } catch (cause) { setError(errorMessage(cause)); }
-  }, [status]);
+  function load() {
+    setReports(undefined);
+    setError("");
+    setRevision((value) => value + 1);
+  }
   useEffect(() => {
     let cancelled = false;
-    getAdminReports(status)
+    getAdminReports(status, targetType || undefined)
       .then((next) => { if (!cancelled) { setError(""); setReports(next); } })
       .catch((cause: unknown) => { if (!cancelled) setError(errorMessage(cause)); });
     return () => { cancelled = true; };
-  }, [status]);
+  }, [status, targetType, revision]);
 
   if (error && !reports) return <LoadError message={error} retry={load} />;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm font-medium text-ink">Status
-          <select value={status} onChange={(event) => setStatus(event.target.value as ReportStatus)} className="ml-2 h-10 rounded-control border border-border bg-surface px-3">
+          <select value={status} onChange={(event) => { setStatus(event.target.value as ReportStatus); load(); }} className="ml-2 h-10 rounded-control border border-border bg-surface px-3">
             {(["PENDING", "REVIEWING", "RESOLVED", "DISMISSED"] as const).map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-ink">Report type
+          <select value={targetType} onChange={(event) => { setTargetType(event.target.value as typeof targetType); load(); }} className="ml-2 h-10 rounded-control border border-border bg-surface px-3">
+            <option value="">All types</option>
+            <option value="USER">Users</option>
+            <option value="MESSAGE">Messages</option>
+            <option value="LISTING">Listings</option>
           </select>
         </label>
         <Button variant="outline" size="sm" onClick={load}>Refresh</Button>
@@ -871,6 +886,7 @@ export function AdminConsole({ section }: { section: AdminSection }) {
     users: ["Users", "Find accounts and manage their status."],
     audit: ["Audit log", "See who made changes and when."],
     pricing: ["Pricing", "View the reservation fee tiers configured for the marketplace."],
+    reservations: ["Reservations", "Review recent reservations and their payment status."],
   }[section];
   return (
     <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 sm:px-7 sm:pt-8 lg:px-10">
@@ -883,6 +899,7 @@ export function AdminConsole({ section }: { section: AdminSection }) {
       {section === "users" && <UsersPanel />}
       {section === "audit" && <AuditPanel />}
       {section === "pricing" && <PricingPanel />}
+      {section === "reservations" && <AdminReservations />}
     </main>
   );
 }

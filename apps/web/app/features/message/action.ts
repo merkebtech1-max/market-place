@@ -13,8 +13,14 @@ export async function sendThreadMessage(threadId: string, body: string) {
   return response.data;
 }
 
+export const MESSAGES_READ_EVENT = "merkeb-messages-read";
+
 export async function markThreadRead(threadId: string) {
-  await authenticatedApiRequest(`/threads/${threadId}/messages/read`, { method: "PATCH" });
+  const { data } = await authenticatedApiRequest<{ data: { updatedCount: number } }>(
+    `/threads/${threadId}/messages/read`,
+    { method: "PATCH" }
+  );
+  if (data.updatedCount > 0) window.dispatchEvent(new Event(MESSAGES_READ_EVENT));
 }
 
 export function createReport(input: {

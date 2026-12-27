@@ -1,181 +1,126 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { BellIcon, ChatIcon, ShieldIcon, TagIcon, MapPinIcon } from "@/components/ui/Icon";
+import { BellIcon, ShieldIcon, StarIcon, TagIcon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useLanguage } from "@/il8n/LanguageProvider";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { getNotifications } from "../queries";
-import { defaultPrefs, type AppNotification, type NotificationPrefs, type NotificationType } from "../types";
+import { getNotifications, markNotificationsRead } from "../queries";
+import type { AppNotification, NotificationPage } from "../types";
 
-const ICONS = {
-  message: ChatIcon,
-  offer: TagIcon,
-  priceDrop: TagIcon,
-  moderation: ShieldIcon,
-  meetup: MapPinIcon,
-} as const;
-
-const PREFS_KEY = "merkeb.notifPrefs";
-
-function loadPrefs(): NotificationPrefs {
-  try {
-    return { ...defaultPrefs, ...JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "{}") };
-  } catch {
-    return defaultPrefs;
-  }
+function notificationIcon(type: string) {
+  if (type.startsWith("RESERVATION_")) return TagIcon;
+  if (type.startsWith("RATING_")) return StarIcon;
+  if (type.startsWith("ACCOUNT_") || type === "LISTING_REMOVED" || type === "REPORT_ACTIONED") return ShieldIcon;
+  return BellIcon;
 }
-
-type PushState = "unsupported" | NotificationPermission;
 
 export function NotificationsView() {
   const { t, locale } = useLanguage();
-  const [items, setItems] = useState<AppNotification[] | null>(null);
-  const [tab, setTab] = useState<"feed" | "settings">("feed");
-  const [prefs, setPrefs] = useState<NotificationPrefs>(defaultPrefs);
-  const [push, setPush] = useState<PushState>("default");
+  const [page, setPage] = useState<NotificationPage>();
+  const [retry, setRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"loadError" | "readError">();
 
   useEffect(() => {
-    getNotifications().then(setItems);
-    // Reading browser-only state (localStorage / Notification API) after mount.
-    /* eslint-disable react-hooks/set-state-in-effect */
-    setPrefs(loadPrefs());
-    setPush(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+    let cancelled = false;
+    getNotifications()
+      .then((result) => { if (!cancelled) setPage(result); })
+      .catch(() => { if (!cancelled) setError("loadError"); });
+    return () => { cancelled = true; };
+  }, [retry]);
 
-  const togglePref = (k: NotificationType) => {
-    const next = { ...prefs, [k]: !prefs[k] };
-    setPrefs(next);
+  async function loadMore() {
+    if (!page?.nextCursor || busy) return;
+    setBusy(true);
+    setError(undefined);
     try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      const next = await getNotifications(page.nextCursor);
+      const known = new Set(page.notifications.map(({ id }) => id));
+      setPage({ ...next, notifications: [...page.notifications, ...next.notifications.filter(({ id }) => !known.has(id))] });
     } catch {
-      // Private mode — preference just won't persist.
+      setError("loadError");
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  const enablePush = async () => {
-    if (typeof Notification === "undefined") return;
-    setPush(await Notification.requestPermission());
-  };
+  async function markRead(id?: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await markNotificationsRead(id);
+      const readAt = new Date().toISOString();
+      setPage((current) => current && ({
+        ...current,
+        notifications: current.notifications.map((item) =>
+          item.readAt || (id && item.id !== id) ? item : { ...item, readAt }
+        ),
+      }));
+    } catch {
+      setError("readError");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  const visible = items?.filter((n) => prefs[n.type]);
-  const unread = visible?.filter((n) => !n.read).length ?? 0;
-  const markAllRead = () => setItems((all) => all?.map((n) => ({ ...n, read: true })) ?? null);
+  function displayText(item: AppNotification, field: "title" | "body") {
+    return locale === "am" ? item[`${field}Am`] || item[`${field}En`] : item[`${field}En`] || item[`${field}Am`];
+  }
 
   return (
     <Container className="max-w-2xl px-3 py-4 sm:py-8">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-4 flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-ink">{t("notif.title")}</h1>
-        {tab === "feed" && unread > 0 && (
-          <Button variant="ghost" size="sm" onClick={markAllRead}>
+        {(page?.nextCursor || page?.notifications.some((item) => !item.readAt)) && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void markRead()}>
             {t("notif.markAllRead")}
           </Button>
         )}
       </div>
-
-      <div role="tablist" className="mb-3 flex gap-2">
-        {(["feed", "settings"] as const).map((k) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            className={cn(
-              "tap-target rounded-full px-4 text-sm font-medium",
-              tab === k ? "bg-primary text-white" : "bg-primary-soft text-primary"
-            )}
-          >
-            {t(`notif.tab.${k}`)}
-          </button>
-        ))}
-      </div>
-
-      {tab === "feed" ? (
-        !visible ? (
-          <div className="space-y-3">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-16 w-full" />
-            ))}
-          </div>
-        ) : visible.length === 0 ? (
-          <EmptyState icon={<BellIcon />} title={t("notif.emptyTitle")} body={t("notif.emptyBody")} />
-        ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">
-            {visible.map((n) => {
-              const Icon = ICONS[n.type];
-              return (
-                <li key={n.id}>
-                  <Link
-                    href={n.href}
-                    onClick={() => setItems((all) => all?.map((x) => (x.id === n.id ? { ...x, read: true } : x)) ?? null)}
-                    className={cn(
-                      "flex items-start gap-3 px-3 py-3 hover:bg-primary-soft/40",
-                      !n.read && "bg-primary-soft/30"
-                    )}
-                  >
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("block text-sm text-ink", !n.read && "font-semibold")}>
-                        {t(`notif.items.${n.titleKey}`, n.vars)}
-                      </span>
-                      <span className="block text-xs text-ink-muted">{formatRelativeTime(n.createdAt, locale)}</span>
-                    </span>
-                    {!n.read && (
-                      <span aria-label={t("notif.unread")} className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )
-      ) : (
-        <div className="space-y-4">
-          <section className="rounded-card border border-border bg-surface p-4">
-            <h2 className="text-sm font-semibold text-ink">{t("notif.push.title")}</h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              {push === "granted"
-                ? t("notif.push.on")
-                : push === "denied"
-                  ? t("notif.push.denied")
-                  : push === "unsupported"
-                    ? t("notif.push.unsupported")
-                    : t("notif.push.body")}
-            </p>
-            {push === "default" && (
-              <Button className="mt-3" onClick={enablePush}>
-                {t("notif.push.enable")}
-              </Button>
-            )}
-          </section>
-
-          <section className="rounded-card border border-border bg-surface">
-            <h2 className="border-b border-border px-4 py-3 text-sm font-semibold text-ink">{t("notif.prefs")}</h2>
-            <ul className="divide-y divide-border">
-              {(Object.keys(defaultPrefs) as NotificationType[]).map((k) => (
-                <li key={k}>
-                  <label className="tap-target flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm text-ink">
-                    {t(`notif.types.${k}`)}
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={prefs[k]}
-                      onChange={() => togglePref(k)}
-                      className="h-5 w-5 accent-primary"
-                    />
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </section>
+      {error && (
+        <div role="alert" className="mb-3 flex items-center justify-between gap-2 rounded-control bg-danger-soft p-3 text-sm text-ink">
+          {t(`notif.${error}`)}
+          {!page && <Button variant="outline" size="sm" onClick={() => { setError(undefined); setRetry((value) => value + 1); }}>{t("notif.retry")}</Button>}
         </div>
+      )}
+      {!page ? !error && (
+        <div className="space-y-3" aria-busy="true">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+        </div>
+      ) : page.notifications.length === 0 ? (
+        <EmptyState icon={<BellIcon />} title={t("notif.emptyTitle")} body={t("notif.emptyBody")} />
+      ) : (
+        <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">
+          {page.notifications.map((item) => {
+            const Icon = notificationIcon(item.type);
+            return (
+              <li key={item.id} className={cn("flex items-start gap-3 px-3 py-4", !item.readAt && "bg-primary-soft/30")}>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                  <Icon className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("break-words text-sm text-ink", !item.readAt && "font-semibold")}>{displayText(item, "title")}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-muted">{displayText(item, "body")}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <time dateTime={item.createdAt} className="text-xs text-ink-muted">{formatRelativeTime(item.createdAt, locale)}</time>
+                    {!item.readAt && (
+                      <Button variant="link" size="sm" disabled={busy} onClick={() => void markRead(item.id)}>{t("notif.markRead")}</Button>
+                    )}
+                  </div>
+                </div>
+                {!item.readAt && <span aria-label={t("notif.unread")} className="mt-2 size-2 shrink-0 rounded-full bg-primary" />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {page?.nextCursor && (
+        <Button variant="outline" className="mt-4 w-full" disabled={busy} onClick={() => void loadMore()}>{t("notif.loadMore")}</Button>
       )}
     </Container>
   );

@@ -13,9 +13,11 @@ export interface ListingEdit {
   priceCents: number;
   isNegotiable: boolean;
   acceptsSwap: boolean;
+  attributes?: Record<string, unknown>;
+  isDraft: boolean;
 }
 
-export type SellerListing = Listing;
+export type SellerListing = Listing & { savedAttributes?: Record<string, unknown> };
 
 export class SellerListingError extends Error {
   constructor(public code: "not_found" | "bad_transition" | "invalid") {

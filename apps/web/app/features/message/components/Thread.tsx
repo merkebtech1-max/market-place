@@ -19,7 +19,7 @@ import type { ChatMessage, Conversation } from "../types";
 
 import { MeetupSheet } from "./MeetupSheet";
 import { OfferSheet } from "./OfferSheet";
-import { ReportSheet } from "./ReportSheet";
+import { ReportSheet, type ReportTarget } from "./ReportSheet";
 
 /** Quick replies (FR-T1) differ by role: buyers ask, sellers answer. */
 const QUICK = {
@@ -33,10 +33,10 @@ export function Thread({ id }: { id: string }) {
   const [convo, setConvo] = useState<Conversation | null | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
-  const endRef = useRef<HTMLLIElement>(null);
+  const historyRef = useRef<HTMLUListElement>(null);
+  const followLatest = useRef(true);
   const [meetupOpen, setMeetupOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportedMessageId, setReportedMessageId] = useState<string>();
+  const [report, setReport] = useState<{ target: ReportTarget; id: string }>();
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState("");
   const [reserving, setReserving] = useState(false);
@@ -46,22 +46,30 @@ export function Thread({ id }: { id: string }) {
   const [sheet, setSheet] = useState<{ mode: "offer" | "counter"; replaces?: string; lastCents?: number } | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     getConversation(id).then((c) => {
+      if (cancelled) return;
       setConvo(c);
       setMessages(c?.messages ?? []);
       if (c) {
-        void markThreadRead(c.id);
+        void markThreadRead(c.id).catch(() => undefined);
         void getBlockedUsers()
-          .then((users) => setBlocked(users.some((user) => user.id === c.peerId)))
+          .then((users) => { if (!cancelled) setBlocked(users.some((user) => user.id === c.peerId)); })
           .catch(() => undefined);
       }
       if (c?.role === "buying" && wantsOffer) setSheet({ mode: "offer" });
+    }).catch((cause: unknown) => {
+      if (cancelled) return;
+      setMessageError(cause instanceof Error ? cause.message : t("chat.loadError"));
+      setConvo(null);
     });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const history = historyRef.current;
+    if (history && followLatest.current) history.scrollTop = history.scrollHeight;
   }, [messages.length]);
 
   const send = async (body: string) => {
@@ -71,6 +79,7 @@ export function Thread({ id }: { id: string }) {
     setMessageError("");
     try {
       const message = await sendThreadMessage(convo.id, text);
+      followLatest.current = true;
       setMessages((current) => [...current, apiMessageToChat(message)]);
       setDraft("");
     } catch (error) {
@@ -177,6 +186,7 @@ export function Thread({ id }: { id: string }) {
       <Container className="max-w-2xl px-3 py-10">
         <EmptyState
           title={t("chat.notFound")}
+          body={messageError || undefined}
           action={
             <Link href="/messages" className="text-sm font-medium text-primary">
               {t("chat.title")}
@@ -187,9 +197,18 @@ export function Thread({ id }: { id: string }) {
     );
   }
 
+  function reportMessage(message: ChatMessage) {
+    return !message.mine && message.kind !== "meetup" && (
+      <button type="button" onClick={() => setReport({ target: "message", id: message.id })}
+        className="mt-1 inline-flex min-h-8 items-center text-xs font-medium text-primary underline-offset-2 hover:underline">
+        {t("report.messageCta")}
+      </button>
+    );
+  }
+
   return (
-    <Container className="flex max-w-2xl flex-col px-0 sm:px-4 sm:py-6 lg:max-w-3xl">
-      <div className="flex items-center gap-3 border-b border-border bg-surface px-3 py-2">
+    <Container className="flex min-h-0 max-w-3xl flex-1 flex-col overflow-hidden bg-surface px-0 sm:border-x sm:border-border">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 py-1">
         <Link href="/messages" aria-label={t("chat.back")} className="tap-target flex items-center">
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
@@ -204,42 +223,33 @@ export function Thread({ id }: { id: string }) {
           <MapPinIcon className="h-4 w-4" />
           <span className="hidden sm:inline">{t("meetup.short")}</span>
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => { setReportedMessageId(undefined); setReportOpen(true); }}>
-          {t("report.short")}
-        </Button>
-        <Button variant="ghost" size="sm" loading={blockBusy} onClick={toggleBlock}>
-          {blocked ? "Unblock" : "Block"}
-        </Button>
+        <details className="relative shrink-0">
+          <summary className="grid min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-control text-lg hover:bg-paper" aria-label={t("chat.options")}>⋯</summary>
+          <div className="absolute right-0 top-full z-10 grid min-w-44 rounded-control border border-border bg-surface p-1 shadow-elevation-2">
+            <Button variant="ghost" size="sm" className="justify-start" onClick={() => setReport({ target: "user", id: convo.peerId })}>{t("report.userCta")}</Button>
+            {convo.role === "buying" && <Button variant="ghost" size="sm" className="justify-start" onClick={() => setReport({ target: "listing", id: convo.listingId })}>{t("report.listingCta")}</Button>}
+            <Button variant="ghost" size="sm" className="justify-start" loading={blockBusy} onClick={toggleBlock}>{blocked ? "Unblock" : "Block"}</Button>
+          </div>
+        </details>
       </div>
-      <p className="mx-3 mt-3 flex items-start gap-2 rounded-control bg-primary-soft px-3 py-2 text-xs text-ink">
-        <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        {t("chat.safety")}
-      </p>
-
-      <div className="mx-3 mt-3 grid grid-cols-2 gap-2">
-        <Button variant="outline" size="sm" className="whitespace-normal px-1 text-xs" onClick={() => setMeetupOpen(true)}>
-          <MapPinIcon className="h-4 w-4" />
-          {t("meetup.short")}
-        </Button>
-        <Button variant="outline" size="sm" className="whitespace-normal px-1 text-xs" onClick={() => { setReportedMessageId(undefined); setReportOpen(true); }}>
-          <ShieldIcon className="h-4 w-4" />
-          {t("report.short")}
-        </Button>
-      </div>
-
       {convo.role === "buying" && (
-        <div className="mx-3 mt-3">
-          <Button fullWidth onClick={reserve} loading={reserving} disabled={blocked}>
-            {t("reservation.reserve")}
-          </Button>
+        <div className="shrink-0 border-b border-border px-3 py-1">
+          <Button size="sm" variant="outline" onClick={reserve} loading={reserving} disabled={blocked}>{t("reservation.reserve")}</Button>
         </div>
       )}
-
-      <ul className="flex min-h-[45dvh] flex-1 flex-col gap-2 overflow-y-auto px-3 py-4 sm:max-h-[60dvh] sm:px-5" aria-live="polite">
+      <ul ref={historyRef} onScroll={(event) => {
+        const history = event.currentTarget;
+        followLatest.current = history.scrollHeight - history.scrollTop - history.clientHeight < 80;
+      }} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain bg-paper/40 px-3 py-3 sm:px-5" aria-live="polite">
+      <li className="flex shrink-0 items-start gap-2 rounded-control bg-primary-soft px-3 py-2 text-xs text-ink">
+        <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        {t("chat.safety")}
+      </li>
         {messages.map((m) =>
           m.kind === "system" ? (
-            <li key={m.id} className="self-center rounded-full bg-ink/5 px-3 py-1 text-xs text-ink-muted">
-              {m.body}
+            <li key={m.id} className="self-center rounded-control bg-ink/5 px-3 py-1 text-center text-xs text-ink-muted">
+              <p className="break-words">{m.body}</p>
+              {reportMessage(m)}
             </li>
           ) : m.kind === "meetup" ? (
             <li
@@ -302,6 +312,7 @@ export function Thread({ id }: { id: string }) {
                   {t(`chat.status.${m.offerStatus ?? "pending"}`)}
                 </span>
               )}
+              {reportMessage(m)}
             </li>
           ) : (
             <li
@@ -311,23 +322,14 @@ export function Thread({ id }: { id: string }) {
                 m.mine ? "self-end bg-primary text-white" : "self-start bg-ink/6 text-ink"
               )}
             >
-              <p>{m.body}</p>
-              {!m.mine && (
-                <button
-                  type="button"
-                  onClick={() => { setReportedMessageId(m.id); setReportOpen(true); }}
-                  className="mt-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Report message
-                </button>
-              )}
+              <p className="whitespace-pre-wrap break-words">{m.body}</p>
+              {reportMessage(m)}
             </li>
           )
         )}
-        <li ref={endRef} aria-hidden />
       </ul>
 
-      <div className="sticky bottom-0 border-t border-border bg-surface px-3 py-2">
+      <div className="shrink-0 border-t border-border bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {messageError && <p role="alert" className="mb-2 text-sm text-danger">{messageError}</p>}
         <div className="mb-2 flex gap-2 overflow-x-auto">
           {convo.role === "buying" && (
@@ -362,7 +364,7 @@ export function Thread({ id }: { id: string }) {
             placeholder={t("chat.placeholder")}
             aria-label={t("chat.placeholder")}
             disabled={blocked}
-            className="h-11 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="h-11 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
           <Button type="submit" disabled={!draft.trim() || sending || blocked} loading={sending}>
             {t("chat.send")}
@@ -370,17 +372,12 @@ export function Thread({ id }: { id: string }) {
         </form>
       </div>
       <MeetupSheet open={meetupOpen} onOpenChange={setMeetupOpen} onSubmit={proposeMeetup} />
-      <ReportSheet
-        key={reportedMessageId ?? "conversation"}
-        open={reportOpen}
-        onOpenChange={(open) => { setReportOpen(open); if (!open) setReportedMessageId(undefined); }}
-        defaultTarget={reportedMessageId ? "message" : "user"}
-        targetIds={{
-          user: convo.peerId,
-          listing: convo.listingId,
-          ...(reportedMessageId ? { message: reportedMessageId } : {}),
-        }}
-      />
+      {report && <ReportSheet
+        open
+        onOpenChange={(open) => { if (!open) setReport(undefined); }}
+        defaultTarget={report.target}
+        targetIds={{ [report.target]: report.id }}
+      />}
       <OfferSheet
         key={`${sheet?.mode}-${sheet?.replaces}`}
         open={sheet !== null}

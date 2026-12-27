@@ -10,7 +10,7 @@ export async function publishDraft(id: string) {
 }
 
 export async function updateMyListing(id: string, edit: ListingEdit) {
-  if (!edit.title.trim() || !Number.isInteger(edit.priceCents) || edit.priceCents <= 0) {
+  if (!edit.title.trim() || !Number.isSafeInteger(edit.priceCents) || edit.priceCents < (edit.isDraft ? 0 : 1)) {
     throw new SellerListingError("invalid");
   }
   await authenticatedApiRequest(`/listings/${id}`, {
@@ -21,7 +21,7 @@ export async function updateMyListing(id: string, edit: ListingEdit) {
       description: edit.description.trim(),
       priceCents: edit.priceCents,
       isNegotiable: edit.isNegotiable,
-      attributes: { acceptsSwap: edit.acceptsSwap },
+      attributes: { ...edit.attributes, acceptsSwap: edit.acceptsSwap },
     }),
   });
 }

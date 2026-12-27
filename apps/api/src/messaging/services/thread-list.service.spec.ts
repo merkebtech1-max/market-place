@@ -10,6 +10,7 @@ describe('ThreadListService', () => {
   const prismaMock = {
     user: { findUnique: vi.fn() },
     thread: { findMany: vi.fn() },
+    message: { count: vi.fn() },
   };
 
   const buyer = { id: 'buyer-1', displayName: 'Buyer', avatarKey: null };
@@ -44,6 +45,7 @@ describe('ThreadListService', () => {
       buyer,
       seller,
       messages: [lastMessage],
+      _count: { messages: 2 },
       ...overrides,
     };
   }
@@ -96,6 +98,10 @@ describe('ThreadListService', () => {
 
     const [thread] = await service.getMyThreads('seller-1');
     expect(thread.counterparty).toEqual(buyer);
+    expect(thread.unreadCount).toBe(2);
+    expect(prismaMock.thread.findMany.mock.calls[0][0].select._count).toEqual({
+      select: { messages: { where: { senderId: { not: 'seller-1' }, readAt: null } } },
+    });
   });
 
   it('returns the lightweight listing snapshot and the newest message preview', async () => {
@@ -145,7 +151,7 @@ describe('ThreadListService', () => {
 
     const [thread] = await service.getMyThreads('buyer-1');
     expect(Object.keys(thread).sort()).toEqual(
-      ['counterparty', 'id', 'lastActivityAt', 'lastMessage', 'listing', 'listingId', 'unlockedAt'].sort(),
+      ['counterparty', 'id', 'lastActivityAt', 'lastMessage', 'listing', 'listingId', 'role', 'unlockedAt', 'unreadCount'].sort(),
     );
     expect(thread).not.toHaveProperty('buyerId');
     expect(thread).not.toHaveProperty('sellerId');
@@ -157,5 +163,22 @@ describe('ThreadListService', () => {
 
     await expect(service.getMyThreads('buyer-1')).rejects.toThrow(ForbiddenException);
     expect(prismaMock.thread.findMany).not.toHaveBeenCalled();
+  });
+
+  it('counts only incoming unread messages in the signed-in user’s inbox', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ status: UserStatus.ACTIVE });
+    prismaMock.message.count.mockResolvedValue(3);
+
+    await expect(service.getUnreadCount('buyer-1')).resolves.toBe(3);
+    expect(prismaMock.message.count).toHaveBeenCalledWith({
+      where: {
+        senderId: { not: 'buyer-1' },
+        readAt: null,
+        thread: {
+          OR: [{ buyerId: 'buyer-1' }, { sellerId: 'buyer-1' }],
+          listing: { status: ListingStatus.ACTIVE, expiresAt: { gt: expect.any(Date) }, seller: { status: UserStatus.ACTIVE } },
+        },
+      },
+    });
   });
 });

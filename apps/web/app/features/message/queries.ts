@@ -15,7 +15,13 @@ type ApiThread = {
   listing: { id: string; title: string; priceCents: number };
   counterparty: { id: string; displayName: string; avatarKey: string | null };
   lastMessage: ApiMessage | null;
+  unreadCount?: number;
 };
+
+export async function getUnreadMessageCount() {
+  const { count } = await authenticatedApiRequest<{ count: number }>("/threads/unread-count", { cache: "no-store" });
+  return count;
+}
 
 const OFFER_PREFIX = "[[MERKEB_OFFER_V1]]";
 const OFFER_RESPONSE_PREFIX = "[[MERKEB_OFFER_RESPONSE_V1]]";
@@ -146,7 +152,7 @@ function toConversation(thread: ApiThread, messages: ChatMessage[]): Conversatio
     peerName: thread.counterparty.displayName,
     listingTitle: thread.listing.title,
     listingPriceCents: thread.listing.priceCents,
-    unread: 0,
+    unread: thread.unreadCount ?? 0,
     role: thread.role,
     messages,
   };

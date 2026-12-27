@@ -103,7 +103,8 @@ export function SellFlow() {
   const [availableCategories, setAvailableCategories] = useState<Category[]>([]);
   const [locations, setLocations] = useState<Awaited<ReturnType<typeof getLocationTree>>>([]);
   const [errors, setErrors] = useState<Partial<Record<keyof SellDraft | "photos", string>>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [submissionMode, setSubmissionMode] = useState<"draft" | "publish">();
+  const submitting = submissionMode !== undefined;
   const [submitError, setSubmitError] = useState("");
   const [published, setPublished] = useState(false);
 
@@ -172,7 +173,7 @@ export function SellFlow() {
     setDraft((prev) => ({ ...prev, ...next }));
   }
 
-  function validate(current: SellStep): boolean {
+  function validate(current: SellStep, requirePhoto = false): boolean {
     const nextErrors: Partial<Record<keyof SellDraft | "photos", string>> = {};
 
     if (current === "category" && !draft.categoryId) {
@@ -188,9 +189,8 @@ export function SellFlow() {
         nextErrors.description = t("sell.errors.description");
       }
 
-      // R2 photo validation
-      if (photos.length === 0) {
-        nextErrors.photos = "Add at least one photo.";
+      if (requirePhoto && photos.length === 0 && uploadedPhotoIds.length === 0) {
+        nextErrors.photos = t("sell.photoRequiredToPublish");
       }
 
       // Listing details validation
@@ -269,9 +269,16 @@ export function SellFlow() {
 
   async function handlePublish(e: FormEvent) {
     e.preventDefault();
-    if (!validate("pricing") || !validate("details") || !validate("category")) {
-      setStep("category");
-      return;
+    if (step === "review") await submitListing("publish");
+  }
+
+  async function submitListing(mode: "draft" | "publish") {
+    if (submitting) return;
+    for (const fieldStep of ["category", "details", "pricing"] as const) {
+      if (!validate(fieldStep, mode === "publish")) {
+        setStep(fieldStep);
+        return;
+      }
     }
     if (!isAuthenticated) {
       window.localStorage.setItem(
@@ -281,7 +288,7 @@ export function SellFlow() {
       router.push("/sign-in?mode=login&next=%2Fsell");
       return;
     }
-    setSubmitting(true);
+    setSubmissionMode(mode);
     setSubmitError("");
     try {
       const input = {
@@ -330,14 +337,15 @@ export function SellFlow() {
         );
       }
 
-      await publishListing(listingId);
+      if (mode === "publish") await publishListing(listingId);
       window.localStorage.removeItem(SELL_DRAFT_STORAGE_KEY);
       window.localStorage.removeItem(SELL_SUBMISSION_STORAGE_KEY);
-      setPublished(true);
+      if (mode === "publish") setPublished(true);
+      else router.replace("/dashboard/listings?status=draft");
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Unable to publish the listing.");
+      setSubmitError(error instanceof Error ? error.message : t(mode === "draft" ? "sell.draftSaveFailed" : "sell.publishFailed"));
     } finally {
-      setSubmitting(false);
+      setSubmissionMode(undefined);
     }
   }
 
@@ -472,7 +480,7 @@ export function SellFlow() {
               <div className="flex items-end justify-between gap-3">
                 <div>
                   <span className="block text-sm font-medium text-ink">{t("sell.photos")}</span>
-                  <p className="mt-1 text-xs text-ink-muted">Add up to 5 photos. The first photo is the cover.</p>
+                  <p className="mt-1 text-xs text-ink-muted">{t("sell.draftPhotoHint")}</p>
                 </div>
                 <span className="rounded-full bg-ink/5 px-2.5 py-1 text-xs font-medium text-ink-muted">
                   {photos.length}/{MAX_PHOTOS}
@@ -907,9 +915,9 @@ export function SellFlow() {
 
         <footer className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           {submitError && <p role="alert" className="text-sm text-danger sm:order-2 sm:max-w-sm sm:text-right">{submitError}</p>}
-          <div className="flex items-center justify-between gap-3 sm:order-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:order-1">
             {stepIndex(step) > 0 ? (
-              <Button type="button" variant="ghost" onClick={goBack}>
+              <Button type="button" variant="ghost" disabled={submitting} onClick={goBack}>
                 <ChevronLeftIcon className="h-4 w-4" />
                 {t("common.back")}
               </Button>
@@ -918,9 +926,14 @@ export function SellFlow() {
             )}
 
             {step === "review" ? (
-              <Button type="submit" size="lg" loading={submitting}>
-                {t("sell.publish")}
-              </Button>
+              <>
+                <Button type="button" size="lg" variant="outline" disabled={submitting} loading={submissionMode === "draft"} onClick={() => void submitListing("draft")}>
+                  {t("sell.saveDraft")}
+                </Button>
+                <Button type="submit" size="lg" disabled={submitting} loading={submissionMode === "publish"}>
+                  {t("sell.publish")}
+                </Button>
+              </>
             ) : (
               <Button type="button" size="lg" onClick={goNext}>
                 {t("sell.continue")}

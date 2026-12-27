@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useLanguage } from "@/il8n/LanguageProvider";
+import { storageImageUrl } from "@/lib/storage";
 import {
   deleteListingImage,
   reorderListingImages,
@@ -77,7 +78,9 @@ export function EditListing({ id }: { id: string }) {
   // Revoke queued blob URLs on unmount only; individual removals revoke their
   // own URL so the remaining previews stay valid.
   const photosRef = useRef(photos);
-  photosRef.current = photos;
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
   useEffect(() => {
     return () => {
       for (const photo of photosRef.current) URL.revokeObjectURL(photo.previewUrl);
@@ -99,9 +102,10 @@ export function EditListing({ id }: { id: string }) {
       <Container className="max-w-md px-3 py-10">
         <EmptyState
           title={t(listing ? "dashboard.editLockedTitle" : "dashboard.editMissingTitle")}
-          body={t(listing ? "dashboard.editLockedBody" : "dashboard.editMissingBody")}
+          body={loadError ?? t(listing ? "dashboard.editLockedBody" : "dashboard.editMissingBody")}
           action={
-            <Button onClick={() => router.push("/dashboard/listings")}>{t("dashboard.backToListings")}</Button>
+            loadError ? <Button onClick={() => { setListing(undefined); setReloadKey((key) => key + 1); }}>{t("notif.retry")}</Button>
+              : <Button onClick={() => router.push("/dashboard/listings")}>{t("dashboard.backToListings")}</Button>
           }
         />
       </Container>
@@ -113,16 +117,36 @@ export function EditListing({ id }: { id: string }) {
     const cents = birrToCents(price);
     const next = {
       title: title.trim() ? undefined : t("dashboard.errTitle"),
-      price: Number.isFinite(cents) && cents > 0 ? undefined : t("dashboard.errPrice"),
+      price: Number.isSafeInteger(cents) && cents >= (listing.status === "draft" ? 0 : 1) ? undefined : t("dashboard.errPrice"),
     };
     setErrors(next);
     if (next.title || next.price) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await updateMyListing(id, { title, description, priceCents: cents, isNegotiable: negotiable, acceptsSwap: swap });
-      for (const photo of photos) await uploadListingImage(id, photo.file);
-      router.push("/dashboard/listings");
+      await updateMyListing(id, {
+        title,
+        description,
+        priceCents: cents,
+        isNegotiable: negotiable,
+        acceptsSwap: swap,
+        attributes: listing.savedAttributes,
+        isDraft: listing.status === "draft",
+      });
+      for (const photo of photos) {
+        const { image } = await uploadListingImage(id, photo.file);
+        setListing((current) => current && ({
+          ...current,
+          images: [...current.images, {
+            id: image.id,
+            url: storageImageUrl(image.storageKey),
+            width: image.width ?? 1200,
+            height: image.height ?? 900,
+          }],
+        }));
+        removeQueuedPhoto(photo.previewUrl);
+      }
+      router.push(listing.status === "draft" ? "/dashboard/listings?status=draft" : "/dashboard/listings");
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Unable to save the listing.");
     } finally {
@@ -306,7 +330,7 @@ export function EditListing({ id }: { id: string }) {
               </ol>
             ) : (
               <div className="rounded-card border border-dashed border-border bg-ink/[0.02] p-6 text-center text-sm text-ink-muted">
-                No photos yet. Add at least one photo before publishing.
+                {t("sell.draftPhotoHint")}
               </div>
             )}
 
@@ -370,7 +394,7 @@ export function EditListing({ id }: { id: string }) {
             {t("chat.cancel")}
           </Button>
           <Button type="submit" className="flex-1" disabled={saving || imageBusy !== null}>
-            {saving ? "Saving..." : t("dashboard.save")}
+            {saving ? "Saving..." : t(listing.status === "draft" ? "sell.saveDraft" : "dashboard.save")}
           </Button>
         </div>
       </form>

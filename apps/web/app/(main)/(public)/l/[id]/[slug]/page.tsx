@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { MapPinIcon, ShieldIcon } from "@/components/ui/Icon";
 import { ListingGallery } from "@/features/listings/components/ListingGallery";
 import { ListingActions } from "@/features/listings/components/ListingActions";
+import { ReportListingButton } from "@/features/message/components/ReportListingButton";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
 import { Price } from "@/features/listings/components/Price";
 import { SellerHeader } from "@/features/profiles/components/SellerHeader";
@@ -181,6 +182,7 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
 
       <div className="mt-4">
         <ListingActions listingId={listing.id} available={listing.status === "active"} />
+        <ReportListingButton listingId={listing.id} sellerId={listing.seller.id} />
       </div>
 
       <div className="mt-3">

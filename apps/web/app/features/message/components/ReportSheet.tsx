@@ -36,6 +36,7 @@ export function ReportSheet({
   const availableTargets = REPORT_TARGETS.filter((value) => Boolean(targetIds[value]));
 
   const close = (o: boolean) => {
+    if (sending) return;
     onOpenChange(o);
     if (!o) {
       setSent(false);
@@ -47,6 +48,7 @@ export function ReportSheet({
   };
 
   const submit = async () => {
+    if (sending) return;
     if (!reason) return setError(t("report.errReason"));
     const targetId = targetIds[target];
     if (!targetId) return setError("This report target is unavailable.");
@@ -74,7 +76,7 @@ export function ReportSheet({
       onOpenChange={close}
       variant="sheet"
       className="md:mx-auto md:mb-[6vh] md:max-w-md md:rounded-card"
-      title={t("report.title")}
+      title={availableTargets.length === 1 ? t(`report.${target}Cta`) : t("report.title")}
       footer={
         sent ? (
           <Button onClick={() => close(false)} className="flex-1">
@@ -82,7 +84,7 @@ export function ReportSheet({
           </Button>
         ) : (
           <>
-            <Button variant="outline" onClick={() => close(false)} className="flex-1">
+            <Button variant="outline" disabled={sending} onClick={() => close(false)} className="flex-1">
               {t("chat.cancel")}
             </Button>
             <Button onClick={submit} loading={sending} className="flex-1">
@@ -99,7 +101,7 @@ export function ReportSheet({
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-ink-muted">{t("report.subtitle")}</p>
-          <div role="tablist" className="flex gap-2">
+          {availableTargets.length > 1 && <div role="tablist" className="flex gap-2">
             {availableTargets.map((k) => (
               <button
                 key={k}
@@ -114,7 +116,7 @@ export function ReportSheet({
                 {t(`report.target.${k}`)}
               </button>
             ))}
-          </div>
+          </div>}
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-ink">{t("report.reason")}</legend>
             <div className="space-y-2">

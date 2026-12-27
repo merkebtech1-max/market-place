@@ -48,6 +48,12 @@ export class ThreadsController {
     return { success: true, threads };
   }
 
+  @Get('unread-count')
+  @UseGuards(AuthGuard('jwt'))
+  async getUnreadCount(@CurrentUser() user: TokenPayload) {
+    return { count: await this.listService.getUnreadCount(user.sub) };
+  }
+
   /** Accesses a single thread. Only the buyer or the seller may read it. */
   @Get(':id')
   @UseGuards(AuthGuard('jwt'), ThreadParticipantGuard)

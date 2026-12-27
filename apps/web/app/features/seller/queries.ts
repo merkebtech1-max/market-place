@@ -35,6 +35,7 @@ function toSellerListing(value: ApiSellerListing): SellerListing {
     priceCents: value.priceCents,
     isNegotiable: value.isNegotiable,
     acceptsSwap: value.attributes?.acceptsSwap === true,
+    savedAttributes: value.attributes ?? undefined,
     condition: value.condition.toLowerCase() as ListingCondition,
     status: value.status.toLowerCase() as ListingStatus,
     categoryId: value.categoryId,

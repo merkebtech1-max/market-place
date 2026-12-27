@@ -79,7 +79,22 @@ export interface ThreadSummary {
   lastActivityAt: Date;
   unlockedAt: Date | null;
   role: 'buying' | 'selling';
-  // TODO(read-status): unreadCount for the inbox badge lands with readAt work.
+  unreadCount: number;
+}
+
+function inboxThreads(userId: string): Prisma.ThreadWhereInput {
+  return {
+    OR: [{ buyerId: userId }, { sellerId: userId }],
+    listing: {
+      status: ListingStatus.ACTIVE,
+      expiresAt: { gt: new Date() },
+      seller: { status: UserStatus.ACTIVE },
+    },
+  };
+}
+
+function unreadMessages(userId: string): Prisma.MessageWhereInput {
+  return { senderId: { not: userId }, readAt: null };
 }
 
 /**
@@ -94,31 +109,38 @@ export class ThreadListService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private async requireActiveUser(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException('Your account is not active, so you cannot access conversations.');
+    }
+  }
+
+  async getUnreadCount(userId: string): Promise<number> {
+    await this.requireActiveUser(userId);
+    return this.prisma.message.count({
+      where: { ...unreadMessages(userId), thread: inboxThreads(userId) },
+    });
+  }
+
   async getMyThreads(userId: string): Promise<ThreadSummary[]> {
     this.logger.log(`[START] Fetching threads for userId=${userId}`);
 
     try {
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { status: true },
-      });
-      if (!user || user.status !== UserStatus.ACTIVE) {
-        throw new ForbiddenException('Your account is not active, so you cannot access conversations.');
-      }
+      await this.requireActiveUser(userId);
 
       const rows = await this.prisma.thread.findMany({
-        where: {
-          OR: [{ buyerId: userId }, { sellerId: userId }],
-          listing: {
-            status: ListingStatus.ACTIVE,
-            expiresAt: { gt: new Date() },
-            seller: { status: UserStatus.ACTIVE },
-          },
-        },
+        where: inboxThreads(userId),
         // Newest activity first; threads that never had a message sort by
         // creation time so a freshly-started thread still appears on top.
         orderBy: [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
-        select: THREAD_LIST_SELECT,
+        select: {
+          ...THREAD_LIST_SELECT,
+          _count: { select: { messages: { where: unreadMessages(userId) } } },
+        },
       });
 
       const threads = rows.map((row) => {
@@ -134,6 +156,7 @@ export class ThreadListService {
           },
           counterparty: isSellerViewing ? row.buyer : row.seller,
           lastMessage: row.messages[0] ?? null,
+          unreadCount: row._count.messages,
           lastActivityAt: row.lastMessageAt ?? row.createdAt,
           unlockedAt: row.unlockedAt,
           role: isSellerViewing ? 'selling' as const : 'buying' as const,

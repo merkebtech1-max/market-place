@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AdminController } from './admin.controller.js';
 import { AdminPricingController } from './admin-pricing.controller.js';
+import { AdminReservationsController } from './admin-reservations.controller.js';
 import { AdminReportsService } from './services/admin-reports.service.js';
 import { ResolveReportService } from './services/resolve-report.service.js';
 import { AdminUsersService } from './services/admin-users.service.js';
@@ -19,7 +20,7 @@ import { ModeratorGuard } from './moderator.guard.js';
 
 @Module({
   imports: [AuthModule, NotificationsModule],
-  controllers: [AdminController, AdminPricingController],
+  controllers: [AdminController, AdminPricingController, AdminReservationsController],
   providers: [AdminReportsService, AdminUsersService, AdminListingsService, AdminOverviewService, AdminAuditLogsService, ResolveReportService, SuspendUserService, UnsuspendUserService, DeleteUserService, RestoreUserService, RemoveListingService, RestoreListingService, ModeratorGuard],
 })
 export class AdminModule {}

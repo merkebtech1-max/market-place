@@ -289,7 +289,7 @@ export async function uploadListingImage(id: string, file: File) {
     throw new Error("Unable to upload the image. Please try again.");
   }
 
-  return authenticatedApiRequest("/storage/confirm-upload", {
+  return authenticatedApiRequest<{ success: true; image: { id: string; storageKey: string; width: number | null; height: number | null } }>("/storage/confirm-upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ listingId: id, storageKey }),

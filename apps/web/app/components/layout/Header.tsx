@@ -25,12 +25,15 @@ import {
   UserPlusIcon,
 } from "@/components/ui/Icon";
 import { marketplaceCategories } from "@/features/catalog/components/CategoryCard";
+import { MESSAGES_READ_EVENT } from "@/features/message/action";
+import { getUnreadMessageCount } from "@/features/message/queries";
+import { getUnreadNotificationCount, NOTIFICATIONS_READ_EVENT } from "@/features/notifications/queries";
 import { SearchInput } from "@/features/search/components/SearchInput";
 import { localeShortLabels, locales, type Locale } from "@/il8n/config";
 import { useLanguage, useTranslations } from "@/il8n/LanguageProvider";
 import {
-  getIsAuthenticated,
-  getServerIsAuthenticated,
+  getAuthSession,
+  getServerAuthSession,
   subscribeAuthSession,
 } from "@/lib/auth";
 
@@ -69,21 +72,36 @@ function HeaderIconLink({ href, label, children }: { href: string; label: string
   );
 }
 
-function MessagesButton() {
+function IconBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span aria-hidden="true" className="absolute -right-2 -top-1.5 rounded-pill bg-primary px-1 text-[10px] font-semibold leading-4 text-white">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function MessagesButton({ count }: { count: number }) {
   const t = useTranslations();
   return (
-    <HeaderIconLink href="/messages" label={t("nav.messages")}>
-      <ChatIcon className="h-5.5 w-5.5" />
+    <HeaderIconLink href="/messages" label={count ? `${t("nav.messages")} (${t("chat.unread", { count })})` : t("nav.messages")}>
+      <span className="relative">
+        <ChatIcon className="h-5.5 w-5.5" />
+        <IconBadge count={count} />
+      </span>
     </HeaderIconLink>
   );
 }
 
-function NotificationsButton() {
+function NotificationsButton({ count }: { count: number }) {
   const t = useTranslations();
 
   return (
-    <HeaderIconLink href="/notifications" label={t("header.notifications")}>
-      <BellIcon className="h-6 w-6" />
+    <HeaderIconLink href="/notifications" label={count ? t("notif.bellUnread", { count }) : t("header.notifications")}>
+      <span className="relative">
+        <BellIcon className="h-6 w-6" />
+        <IconBadge count={count} />
+      </span>
     </HeaderIconLink>
   );
 }
@@ -118,19 +136,54 @@ const mobileCategoryIcons: ComponentType<SVGProps<SVGSVGElement>>[] = [
   PackageIcon,
 ];
 
+function useUnreadCount(userId: string | null, fetchCount: () => Promise<number>, readEvent: string) {
+  const [unread, setUnread] = useState<{ userId: string; count: number }>();
+  useEffect(() => {
+    if (!userId) return;
+    let request = 0;
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState === "hidden" || getAuthSession()?.userId !== userId) return;
+      const current = ++request;
+      void fetchCount()
+        .then((count) => {
+          if (!cancelled && current === request && getAuthSession()?.userId === userId) setUnread({ userId, count });
+        })
+        .catch(() => { /* Keep the last known count. */ });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener(readEvent, refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener(readEvent, refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [userId, fetchCount, readEvent]);
+  return unread?.userId === userId ? unread.count : 0;
+}
+
 export function Header() {
   const t = useTranslations();
   const pathname = usePathname();
   const isHome = pathname === "/home";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  if (menuPathname !== pathname) {
+    setMenuPathname(pathname);
+    setMobileMenuOpen(false);
+  }
   const { locale } = useLanguage();
-  const isAuthenticated = useSyncExternalStore(
+  const userId = useSyncExternalStore(
     subscribeAuthSession,
-    getIsAuthenticated,
-    getServerIsAuthenticated
+    () => getAuthSession()?.userId ?? null,
+    getServerAuthSession
   );
-
-  useEffect(() => setMobileMenuOpen(false), [pathname]);
+  const isAuthenticated = Boolean(userId);
+  const unreadCount = useUnreadCount(userId, getUnreadNotificationCount, NOTIFICATIONS_READ_EVENT);
+  const unreadMessages = useUnreadCount(userId, getUnreadMessageCount, MESSAGES_READ_EVENT);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -148,8 +201,8 @@ export function Header() {
         <div className="flex items-center">
           {isAuthenticated && (
             <>
-              <MessagesButton />
-              <NotificationsButton />
+              <MessagesButton count={unreadMessages} />
+              <NotificationsButton count={unreadCount} />
               <SavedButton />
             </>
           )}
@@ -193,8 +246,8 @@ export function Header() {
           {isAuthenticated ? (
             <>
               <span className="hidden md:contents">
-                <MessagesButton />
-                <NotificationsButton />
+                <MessagesButton count={unreadMessages} />
+                <NotificationsButton count={unreadCount} />
                 <SavedButton />
               </span>
               <AccountMenu />
@@ -238,8 +291,8 @@ export function Header() {
             <div className="flex items-center">
               {isAuthenticated && (
                 <>
-                  <MessagesButton />
-                  <NotificationsButton />
+                  <MessagesButton count={unreadMessages} />
+                  <NotificationsButton count={unreadCount} />
                   <SavedButton />
                 </>
               )}
