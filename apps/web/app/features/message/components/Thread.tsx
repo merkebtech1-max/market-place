@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Container } from "@/components/layout/Container";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -14,7 +14,7 @@ import { cn, formatETB } from "@/lib/utils";
 import { getConversation } from "../queries";
 import { apiMessageToChat, encodeOfferMessage, encodeOfferResponse } from "../queries";
 import { blockUser, getBlockedUsers, markThreadRead, sendThreadMessage, unblockUser } from "../action";
-import { completeReservationCheckout } from "@/features/reservations/checkout";
+import { ReserveButton } from "@/features/reservations/ReserveButton";
 import type { ChatMessage, Conversation } from "../types";
 
 import { MeetupSheet } from "./MeetupSheet";
@@ -29,7 +29,6 @@ const QUICK = {
 
 export function Thread({ id }: { id: string }) {
   const { t, locale } = useLanguage();
-  const router = useRouter();
   const [convo, setConvo] = useState<Conversation | null | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -39,7 +38,6 @@ export function Thread({ id }: { id: string }) {
   const [report, setReport] = useState<{ target: ReportTarget; id: string }>();
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState("");
-  const [reserving, setReserving] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
   const wantsOffer = useSearchParams().get("offer") === "1";
@@ -97,20 +95,6 @@ export function Thread({ id }: { id: string }) {
 
   const acceptMeetup = (msgId: string) =>
     setMessages((m) => m.map((x) => (x.id === msgId ? { ...x, meetupStatus: "accepted" as const } : x)));
-
-  const reserve = async () => {
-    if (!convo || convo.role !== "buying" || blocked) return;
-    setReserving(true);
-    setMessageError("");
-    try {
-      await completeReservationCheckout(convo.listingId, convo.id);
-      router.push("/reservations");
-    } catch (error) {
-      setMessageError(error instanceof Error ? error.message : t("reservation.createError"));
-    } finally {
-      setReserving(false);
-    }
-  };
 
   const toggleBlock = async () => {
     if (!convo || blockBusy) return;
@@ -234,7 +218,17 @@ export function Thread({ id }: { id: string }) {
       </div>
       {convo.role === "buying" && (
         <div className="shrink-0 border-b border-border px-3 py-1">
-          <Button size="sm" variant="outline" onClick={reserve} loading={reserving} disabled={blocked}>{t("reservation.reserve")}</Button>
+          <ReserveButton
+            key={convo.id}
+            listingId={convo.listingId}
+            listingTitle={convo.listingTitle}
+            threadId={convo.id}
+            size="sm"
+            variant="outline"
+            disabled={blocked}
+          >
+            {t("reservation.reserve")}
+          </ReserveButton>
         </div>
       )}
       <ul ref={historyRef} onScroll={(event) => {

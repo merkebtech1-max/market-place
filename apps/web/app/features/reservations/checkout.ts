@@ -1,23 +1,21 @@
 "use client";
 
-import { getReservationPaymentStatus, initializeReservationPayment } from "./api";
+import { getReservationPaymentStatus, type ReservationPaymentCheckout } from "./api";
 
 /** Opens hosted checkout and resolves only after Merkeb verifies the payment. */
 export async function completeReservationCheckout(
-  listingId: string,
-  threadId: string,
-  paymentWindow: Window | null = window.open("about:blank", "_blank"),
+  checkout: ReservationPaymentCheckout,
+  paymentWindow: Window,
+  { alreadyOpened = false } = {},
 ) {
-  let checkoutOpened = false;
+  let checkoutOpened = alreadyOpened;
 
   try {
-    if (!paymentWindow) {
-      throw new Error("Please allow pop-ups for Merkeb to open the secure payment page.");
+    if (!alreadyOpened) {
+      paymentWindow.opener = null;
+      paymentWindow.location.href = checkout.checkoutUrl;
+      checkoutOpened = true;
     }
-
-    const checkout = await initializeReservationPayment(listingId, threadId);
-    paymentWindow.location.href = checkout.checkoutUrl;
-    checkoutOpened = true;
 
     const pollingDeadline = Date.now() + 2 * 60 * 1000;
     while (Date.now() < pollingDeadline) {
@@ -29,14 +27,14 @@ export async function completeReservationCheckout(
         window.focus();
         return payment;
       }
-      if (payment.status === "FAILED" || payment.status === "REFUNDED") {
+      if (payment.status === "FAILED" || payment.status === "REFUNDED" || payment.status === "PARTIALLY_REFUNDED") {
         throw new Error("The reservation payment was not completed.");
       }
     }
 
     throw new Error("Payment confirmation is taking longer than expected. Check Reservations shortly.");
   } catch (error) {
-    if (paymentWindow && !checkoutOpened) paymentWindow.close();
+    if (!checkoutOpened) paymentWindow.close();
     throw error;
   }
 }

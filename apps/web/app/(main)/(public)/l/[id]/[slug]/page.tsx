@@ -181,7 +181,7 @@ function ListingSummary({ listing, className }: { listing: Listing; className?: 
       </p>
 
       <div className="mt-4">
-        <ListingActions listingId={listing.id} available={listing.status === "active"} />
+        <ListingActions listingId={listing.id} listingTitle={listing.title} available={listing.status === "active"} />
         <ReportListingButton listingId={listing.id} sellerId={listing.seller.id} />
       </div>
 
