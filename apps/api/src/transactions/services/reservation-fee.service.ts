@@ -9,6 +9,7 @@ export interface ReservationFeeQuote {
   commissionTierId: string;
   commissionCents: number;
   percentageBps: number;
+  minimumApplied?: true;
 }
 
 /** Resolves the active price tier and calculates the server-owned reservation fee. */
@@ -53,9 +54,10 @@ export class ReservationFeeService {
       );
     }
 
-    let commissionCents = Math.round(
+    const percentageFeeCents = Math.round(
       (priceCents * tier.percentageBps) / 10_000,
     );
+    let commissionCents = percentageFeeCents;
     if (tier.minFeeCents !== null)
       commissionCents = Math.max(commissionCents, tier.minFeeCents);
     if (tier.maxFeeCents !== null)
@@ -71,6 +73,7 @@ export class ReservationFeeService {
       commissionTierId: tier.id,
       commissionCents,
       percentageBps: tier.percentageBps,
+      ...(commissionCents > percentageFeeCents ? { minimumApplied: true } : {}),
     };
   }
 }

@@ -133,7 +133,7 @@ export function SettingsView() {
       <section className="flex gap-4 rounded-card bg-primary-soft p-5">
         <ShieldIcon className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
         <div>
-          <h2 className="font-semibold text-ink">{t(profile.pickupPhone ? "sellerPhone.confirmed" : "sellerPhone.title")}</h2>
+          <h2 className="font-semibold text-ink">{t("sellerPhone.number")}</h2>
           {profile.pickupPhone ? (
             <>
               <p className="mt-1 text-sm text-ink-muted">{profile.pickupPhone}</p>

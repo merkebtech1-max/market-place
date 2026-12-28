@@ -49,6 +49,7 @@ export interface ReservationPaymentCheckout {
   baseAmount: number;
   totalAmount: number;
   currency: string;
+  minimumApplied?: true;
 }
 
 export interface ReservationPaymentStatus {
@@ -262,6 +263,7 @@ export class ReservationPaymentService {
       baseAmount,
       totalAmount,
       currency: data.currency,
+      ...(commission.minimumApplied ? { minimumApplied: true } : {}),
     };
   }
 

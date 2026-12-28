@@ -38,7 +38,7 @@ export function PickupPhoneDialog({ initialPhone, onClose, onConfirmed }: {
   }
 
   return (
-    <Dialog open onOpenChange={() => { if (!busy) onClose(); }} title={t("sellerPhone.title")}>
+    <Dialog open onOpenChange={() => { if (!busy) onClose(); }} title={t(initialPhone ? "sellerPhone.editTitle" : "sellerPhone.title")}>
       <form className="space-y-4" onSubmit={submit}>
         {reviewing ? (
           <div>

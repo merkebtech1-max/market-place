@@ -45,11 +45,15 @@ export default async function SellerProfilePage({ params }: SellerProfilePagePro
                 <p className="leading-6 text-ink">{seller.bio || "This seller has not added a profile description yet."}</p>
               </div>
               <div>
-                <p className="mb-2 text-xs text-ink-muted">Verified info</p>
-                {seller.googleVerified && <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Google</p>}
-                {seller.emailVerified && <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Email</p>}
-                {seller.phoneVerified && <p className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Phone verified</p>}
-                {seller.pickupPhoneConfirmed && <p className="mt-2 text-ink-muted">Pickup number confirmed by seller</p>}
+                <p className="mb-2 text-xs text-ink-muted">Account information</p>
+                {(seller.googleVerified || seller.emailVerified) && (
+                  <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> {seller.googleVerified ? "Google" : "Email"}</p>
+                )}
+                {(seller.pickupPhoneConfirmed || seller.phoneVerified) && (
+                  <p className="flex items-center gap-2" title={seller.pickupPhoneConfirmed ? "Phone number confirmed by seller" : undefined}>
+                    <CheckIcon className="h-4 w-4 text-primary" /> Phone number
+                  </p>
+                )}
               </div>
             </div>
           </div>

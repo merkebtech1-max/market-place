@@ -138,7 +138,12 @@ export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProp
             {checkout && money && (
               <dl className="space-y-2 rounded-control border border-border p-3 text-sm">
                 <div className="flex justify-between gap-3">
-                  <dt>{t("reservation.checkout.reservationFee")}</dt>
+                  <dt>
+                    {t("reservation.checkout.reservationFee")}
+                    {checkout.minimumApplied && (
+                      <span className="block text-xs text-ink-muted">{t("reservation.checkout.minimumFeeApplied")}</span>
+                    )}
+                  </dt>
                   <dd className="shrink-0 tabular-nums">{money.format(checkout.baseAmount)}</dd>
                 </div>
                 <div className="flex justify-between gap-3">

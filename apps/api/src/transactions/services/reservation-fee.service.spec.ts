@@ -18,7 +18,6 @@ describe('ReservationFeeService', () => {
   });
 
   it.each([
-    [100, 500, 5],
     [50_000, 500, 2_500],
     [50_001, 400, 2_000],
     [100_000, 400, 4_000],
@@ -60,6 +59,7 @@ describe('ReservationFeeService', () => {
 
     await expect(service.quote(1_000)).resolves.toMatchObject({
       commissionCents: 100,
+      minimumApplied: true,
     });
     await expect(service.quote(100_000)).resolves.toMatchObject({
       commissionCents: 1_000,

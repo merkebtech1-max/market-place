@@ -29,6 +29,7 @@ export type ReservationPaymentCheckout = {
   baseAmount: number;
   totalAmount: number;
   currency: string;
+  minimumApplied?: true;
 };
 
 export type ReservationPaymentStatus = {

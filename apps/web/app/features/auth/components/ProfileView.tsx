@@ -54,11 +54,15 @@ export function ProfileView() {
                 <p className="leading-6 text-ink">{profile.bio || "No profile description added yet."}</p>
               </div>
               <div>
-                <p className="mb-2 text-xs text-ink-muted">Verified info</p>
-                {profile.hasGoogleIdentity && <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Google</p>}
-                {profile.email && <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Email</p>}
-                {profile.phoneVerifiedAt && <p className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Phone verified</p>}
-                {profile.pickupPhone && <p className="mt-2 text-ink-muted">{t("sellerPhone.confirmed")}</p>}
+                <p className="mb-2 text-xs text-ink-muted">{t("sellerPhone.accountInfo")}</p>
+                {(profile.hasGoogleIdentity || profile.emailVerifiedAt) && (
+                  <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> {profile.hasGoogleIdentity ? "Google" : "Email"}</p>
+                )}
+                {(profile.pickupPhone || profile.phoneVerifiedAt) && (
+                  <p className="flex items-center gap-2" title={profile.pickupPhone ? t("sellerPhone.confirmed") : undefined}>
+                    <CheckIcon className="h-4 w-4 text-primary" /> {t("sellerPhone.number")}
+                  </p>
+                )}
               </div>
             </div>
           </div>
