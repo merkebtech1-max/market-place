@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, PreconditionFailedException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LocationType, UserStatus } from '../../generated/prisma/enums.js';
 
@@ -9,16 +9,19 @@ export class ListingValidationService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Blocks suspended or deleted sellers from creating or publishing listings. */
-  async validateActiveSeller(sellerId: string): Promise<void> {
+  async validateActiveSeller(sellerId: string, requirePickupPhone = false): Promise<void> {
     this.logger.debug(`[VALIDATION] Checking seller status: sellerId=${sellerId}`);
     const seller = await this.prisma.user.findUnique({
       where: { id: sellerId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, pickupPhone: true },
     });
     if (!seller || seller.status !== UserStatus.ACTIVE) {
       throw new ForbiddenException(
         'Your account is not active (suspended or deleted), so you cannot create or publish listings. If you believe this is a mistake, please contact support.',
       );
+    }
+    if (requirePickupPhone && !seller.pickupPhone) {
+      throw new PreconditionFailedException('Confirm your pickup number before publishing a listing.');
     }
   }
 

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpStatus, Logger, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, Logger, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard } from '@nestjs/passport';
@@ -87,6 +87,14 @@ export class ReservationsController {
     );
     this.logger.log(`[RESPONSE] GET /transactions/reservations/my - count=${reservations.length}`);
     return { success: true, data: reservations };
+  }
+
+  @Get('pickup-phone/:threadId')
+  @Header('Cache-Control', 'private, no-store')
+  @UseGuards(AuthGuard('jwt'))
+  async getPickupPhone(@Param('threadId') threadId: string, @CurrentUser() user: TokenPayload) {
+    const phone = await this.reservationListService.getPickupPhone(user.sub, threadId);
+    return { success: true, data: { phone } };
   }
 
   @Get(':reservationId/qr')

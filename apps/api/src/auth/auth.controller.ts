@@ -52,6 +52,13 @@ export class AuthController {
     return { success: true, data };
   }
 
+  @Post('me/pickup-phone')
+  @UseGuards(AuthGuard('jwt'))
+  async confirmPickupPhone(@CurrentUser() user: TokenPayload, @Body() dto: RequestOtpDto) {
+    const data = await this.authService.confirmPickupPhone(user.sub, dto.phone);
+    return { success: true, data };
+  }
+
   /** Exchange a verified Supabase Google session for the app's existing JWT session. */
   @Post('google')
   async googleLogin(

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, PreconditionFailedException } from '@nestjs/common';
 import { ListingPublishService } from './listing-publish.service.js';
 import { ListingValidationService } from './listing-validation.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -59,6 +59,15 @@ describe('ListingPublishService', () => {
     mockListingRow('seller-1', ListingStatus.DRAFT, 0);
 
     await expect(service.publishListing('listing-1', 'seller-1', {})).rejects.toThrow(BadRequestException);
+    expect(prismaMock.listing.update).not.toHaveBeenCalled();
+  });
+
+  it('requires a confirmed pickup number before publishing a draft with images', async () => {
+    mockListingRow('seller-1', ListingStatus.DRAFT, 1);
+    validationMock.validateActiveSeller.mockRejectedValueOnce(new PreconditionFailedException());
+
+    await expect(service.publishListing('listing-1', 'seller-1')).rejects.toThrow(PreconditionFailedException);
+    expect(validationMock.validateActiveSeller).toHaveBeenCalledWith('seller-1', true);
     expect(prismaMock.listing.update).not.toHaveBeenCalled();
   });
 

@@ -9,9 +9,11 @@ import { ListingCard } from "@/features/listings/components/ListingsCard";
 import { getMyListings } from "@/features/seller/queries";
 import type { SellerListing } from "@/features/seller/types";
 import { getIsAuthenticated, getServerIsAuthenticated, subscribeAuthSession } from "@/lib/auth";
+import { useTranslations } from "@/il8n/LanguageProvider";
 import { accountAvatarUrl, useAccountProfile } from "../profile";
 
 export function ProfileView() {
+  const t = useTranslations();
   const isAuthenticated = useSyncExternalStore(subscribeAuthSession, getIsAuthenticated, getServerIsAuthenticated);
   const profile = useAccountProfile(isAuthenticated);
   const [listings, setListings] = useState<SellerListing[]>([]);
@@ -55,7 +57,8 @@ export function ProfileView() {
                 <p className="mb-2 text-xs text-ink-muted">Verified info</p>
                 {profile.hasGoogleIdentity && <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Google</p>}
                 {profile.email && <p className="mb-2 flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Email</p>}
-                {profile.phoneVerifiedAt && <p className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Phone</p>}
+                {profile.phoneVerifiedAt && <p className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-primary" /> Phone verified</p>}
+                {profile.pickupPhone && <p className="mt-2 text-ink-muted">{t("sellerPhone.confirmed")}</p>}
               </div>
             </div>
           </div>

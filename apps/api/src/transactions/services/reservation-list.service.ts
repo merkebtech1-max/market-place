@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ReservationStatus } from '../../generated/prisma/enums.js';
+import { PaymentStatus, ReservationStatus, UserStatus } from '../../generated/prisma/enums.js';
 
 /** Lightweight listing card embedded in a reservation card. */
 export interface ReservationListingCard {
@@ -24,6 +24,7 @@ export interface ReservationListingCard {
 /** Reservation card representation for the "my reservations" list. */
 export interface ReservationCard {
   id: string;
+  threadId: string;
   status: ReservationStatus;
   expiresAt: Date;
   createdAt: Date;
@@ -33,6 +34,7 @@ export interface ReservationCard {
 
 const RESERVATION_CARD_SELECT = {
   id: true,
+  threadId: true,
   status: true,
   expiresAt: true,
   createdAt: true,
@@ -69,6 +71,27 @@ export class ReservationListService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  async getPickupPhone(buyerId: string, threadId: string): Promise<string | null> {
+    const reservation = await this.prisma.reservation.findFirst({
+      where: {
+        buyerId,
+        threadId,
+        status: ReservationStatus.RESERVED,
+        expiresAt: { gt: new Date() },
+        payment: { status: PaymentStatus.VERIFIED },
+        seller: {
+          status: UserStatus.ACTIVE,
+          sharePickupPhone: true,
+          pickupPhone: { not: null },
+          blocksMade: { none: { blockedId: buyerId } },
+          blocksReceived: { none: { blockerId: buyerId } },
+        },
+      },
+      select: { seller: { select: { pickupPhone: true } } },
+    });
+    return reservation?.seller.pickupPhone ?? null;
+  }
+
   async getMyReservations(buyerId: string, status?: ReservationStatus): Promise<ReservationCard[]> {
     this.logger.log(`[START] Fetching reservations for buyer=${buyerId}, status=${status || 'all'}`);
 
@@ -100,6 +123,7 @@ export class ReservationListService {
   private toCard(row: ReservationRow, hasRated: boolean): ReservationCard {
     return {
       id: row.id,
+      threadId: row.threadId,
       status: row.status,
       expiresAt: row.expiresAt,
       createdAt: row.createdAt,

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { CameraIcon, CheckIcon, ChevronLeftIcon, MapPinIcon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { PickupPhoneDialog } from "@/features/auth/components/PickupPhoneDialog";
 import type { ListingCondition } from "@/features/listings/types";
 import {
   createListingDraft,
@@ -23,6 +24,7 @@ import {
   subscribeAuthSession,
 } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/lib/api";
 import type { Category } from "@/features/catalog/types";
 
 type SellStep = "category" | "details" | "pricing" | "review";
@@ -106,6 +108,7 @@ export function SellFlow() {
   const [submissionMode, setSubmissionMode] = useState<"draft" | "publish">();
   const submitting = submissionMode !== undefined;
   const [submitError, setSubmitError] = useState("");
+  const [confirmPhone, setConfirmPhone] = useState(false);
   const [published, setPublished] = useState(false);
 
   useEffect(() => {
@@ -343,7 +346,12 @@ export function SellFlow() {
       if (mode === "publish") setPublished(true);
       else router.replace("/dashboard/listings?status=draft");
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : t(mode === "draft" ? "sell.draftSaveFailed" : "sell.publishFailed"));
+      if (mode === "publish" && error instanceof ApiError && error.status === 412) {
+        setConfirmPhone(true);
+        setSubmitError(t("sellerPhone.required"));
+      } else {
+        setSubmitError(error instanceof Error ? error.message : t(mode === "draft" ? "sell.draftSaveFailed" : "sell.publishFailed"));
+      }
     } finally {
       setSubmissionMode(undefined);
     }
@@ -942,6 +950,15 @@ export function SellFlow() {
           </div>
         </footer>
       </form>
+      {confirmPhone && (
+        <PickupPhoneDialog
+          onClose={() => setConfirmPhone(false)}
+          onConfirmed={() => {
+            setConfirmPhone(false);
+            void submitListing("publish");
+          }}
+        />
+      )}
     </div>
   );
 }

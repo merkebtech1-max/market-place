@@ -4,6 +4,7 @@ export type ReservationStatus = "RESERVED" | "COMPLETED" | "CANCELLED" | "EXPIRE
 
 export type Reservation = {
   id: string;
+  threadId: string;
   status: ReservationStatus;
   expiresAt: string;
   createdAt: string;
@@ -61,6 +62,14 @@ export async function getMyReservations() {
     { cache: "no-store" }
   );
   return response.data;
+}
+
+export async function getPickupPhone(threadId: string) {
+  const response = await authenticatedApiRequest<{ success: true; data: { phone: string | null } }>(
+    `/transactions/reservations/pickup-phone/${encodeURIComponent(threadId)}`,
+    { cache: "no-store" },
+  );
+  return response.data.phone;
 }
 
 export async function cancelReservation(id: string) {

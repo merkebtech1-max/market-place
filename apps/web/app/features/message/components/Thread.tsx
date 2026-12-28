@@ -15,6 +15,7 @@ import { getConversation } from "../queries";
 import { apiMessageToChat, encodeOfferMessage, encodeOfferResponse } from "../queries";
 import { blockUser, getBlockedUsers, markThreadRead, sendThreadMessage, unblockUser } from "../action";
 import { ReserveButton } from "@/features/reservations/ReserveButton";
+import { CallSeller } from "@/features/reservations/components/CallSeller";
 import type { ChatMessage, Conversation } from "../types";
 
 import { MeetupSheet } from "./MeetupSheet";
@@ -217,7 +218,7 @@ export function Thread({ id }: { id: string }) {
         </details>
       </div>
       {convo.role === "buying" && (
-        <div className="shrink-0 border-b border-border px-3 py-1">
+        <div className="flex shrink-0 flex-wrap gap-2 border-b border-border px-3 py-1">
           <ReserveButton
             key={convo.id}
             listingId={convo.listingId}
@@ -229,6 +230,7 @@ export function Thread({ id }: { id: string }) {
           >
             {t("reservation.reserve")}
           </ReserveButton>
+          {!blocked && <CallSeller key={`call-${convo.id}`} threadId={convo.id} />}
         </div>
       )}
       <ul ref={historyRef} onScroll={(event) => {

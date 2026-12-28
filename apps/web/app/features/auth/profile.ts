@@ -15,6 +15,8 @@ export interface AccountProfile {
   subcityId: string | null;
   emailVerifiedAt: string | null;
   phoneVerifiedAt: string | null;
+  pickupPhone: string | null;
+  sharePickupPhone: boolean;
   hasGoogleIdentity: boolean;
   ratingAvg: number;
   ratingCount: number;
@@ -91,13 +93,21 @@ export async function getAccountProfile() {
   return response.data;
 }
 
-export async function updateAccountProfile(input: { displayName: string; bio: string }) {
+export async function updateAccountProfile(input: { displayName?: string; bio?: string; sharePickupPhone?: boolean }) {
   const response = await authenticatedApiRequest<{ success: true; data: AccountProfile }>(
     "/auth/me",
     { method: "PATCH", body: JSON.stringify(input) }
   );
   if (typeof window !== "undefined") window.dispatchEvent(new Event("merkeb:profile-updated"));
   return response.data;
+}
+
+export async function confirmPickupPhone(phone: string) {
+  await authenticatedApiRequest("/auth/me/pickup-phone", {
+    method: "POST",
+    body: JSON.stringify({ phone }),
+  });
+  window.dispatchEvent(new Event("merkeb:profile-updated"));
 }
 
 export function useAccountProfile(isAuthenticated: boolean) {

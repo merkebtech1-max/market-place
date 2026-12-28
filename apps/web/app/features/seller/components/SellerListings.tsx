@@ -10,6 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PackageIcon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { PickupPhoneDialog } from "@/features/auth/components/PickupPhoneDialog";
 import { useLanguage } from "@/il8n/LanguageProvider";
 import {
   getIsAuthenticated,
@@ -50,6 +51,7 @@ export function SellerListings() {
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [verifyFor, setVerifyFor] = useState<SellerListing | null>(null);
 
   const load = useCallback(() => getMyListings(tab).then(setData), [tab]);
 
@@ -72,7 +74,12 @@ export function SellerListings() {
       setNotice(t("dashboard.publishedDone", { title: l.title }));
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to publish this listing.");
+      if (cause instanceof ApiError && cause.status === 412) {
+        setVerifyFor(l);
+        setError(t("sellerPhone.required"));
+      } else {
+        setError(cause instanceof Error ? cause.message : "Unable to publish this listing.");
+      }
     } finally {
       setPublishingId(null);
     }
@@ -241,6 +248,15 @@ export function SellerListings() {
         </ul>
       )}
 
+      {verifyFor && (
+        <PickupPhoneDialog
+          onClose={() => setVerifyFor(null)}
+          onConfirmed={() => {
+            setVerifyFor(null);
+            void publish(verifyFor);
+          }}
+        />
+      )}
     </Container>
   );
 }

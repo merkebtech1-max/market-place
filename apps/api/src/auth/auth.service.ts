@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { OtpService } from './otp/otp.service.js';
 import { JwtTokenService, AuthTokens } from './jwt/jwt-token.service.js';
 import { UserModel } from '../generated/prisma/models/User.js';
+import { UserStatus } from '../generated/prisma/enums.js';
 import {
   BANNED_ACCOUNT_MESSAGE,
   isBannedStatus,
@@ -36,6 +37,8 @@ export interface CurrentUserProfile {
   subcityId: string | null;
   emailVerifiedAt: Date | null;
   phoneVerifiedAt: Date | null;
+  pickupPhone: string | null;
+  sharePickupPhone: boolean;
   hasGoogleIdentity: boolean;
   ratingAvg: number;
   ratingCount: number;
@@ -69,6 +72,8 @@ export class AuthService {
         subcityId: true,
         emailVerifiedAt: true,
         phoneVerifiedAt: true,
+        pickupPhone: true,
+        sharePickupPhone: true,
         supabaseUserId: true,
         ratingAvg: true,
         ratingCount: true,
@@ -87,13 +92,23 @@ export class AuthService {
   }
 
   async updateCurrentUser(userId: string, dto: UpdateProfileDto): Promise<CurrentUserProfile> {
-    const data: { displayName?: string; bio?: string | null } = {};
+    const data: { displayName?: string; bio?: string | null; sharePickupPhone?: boolean } = {};
     if (dto.displayName !== undefined) data.displayName = dto.displayName.trim();
     if (dto.bio !== undefined) data.bio = dto.bio.trim() || null;
+    if (dto.sharePickupPhone !== undefined) data.sharePickupPhone = dto.sharePickupPhone;
 
     if (Object.keys(data).length > 0) {
       await this.prisma.user.update({ where: { id: userId }, data });
     }
+    return this.getCurrentUser(userId);
+  }
+
+  async confirmPickupPhone(userId: string, pickupPhone: string) {
+    const updated = await this.prisma.user.updateMany({
+      where: { id: userId, status: UserStatus.ACTIVE },
+      data: { pickupPhone },
+    });
+    if (!updated.count) throw new ForbiddenException('Your account is not active.');
     return this.getCurrentUser(userId);
   }
 

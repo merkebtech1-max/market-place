@@ -482,6 +482,19 @@
     "signedOutBody": "Sign in to sell, save and message.",
     "createAccount": "Create account"
   },
+  "sellerPhone": {
+    "title": "Add your pickup number",
+    "required": "Confirm an Ethiopian mobile number before publishing. You can choose in Settings whether buyers with an active, paid reservation can call it.",
+    "number": "Mobile number",
+    "review": "Confirm number",
+    "confirmQuestion": "Are you sure this number is yours?",
+    "yes": "Yes, save number",
+    "edit": "Edit",
+    "confirmed": "Pickup number confirmed",
+    "share": "Let buyers call this number while they have an active, paid reservation for my listing.",
+    "call": "Call seller",
+    "error": "Unable to update your pickup number. Please try again."
+  },
   "reservation": {
     "title": "Reservations",
     "subtitle": "Meet safely, pay outside Merkeb, and confirm the completed exchange.",

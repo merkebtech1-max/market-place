@@ -10,6 +10,7 @@ type PublicProfile = {
   subcity: { id: string; nameEn: string; nameAm: string } | null;
   emailVerified: boolean;
   phoneVerified: boolean;
+  pickupPhoneConfirmed: boolean;
   googleVerified: boolean;
   ratingAvg: number;
   ratingCount: number;

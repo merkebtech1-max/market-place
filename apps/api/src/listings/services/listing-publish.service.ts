@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ListingStatus } from '../../generated/prisma/enums.js';
 import { ListingValidationService } from './listing-validation.service.js';
@@ -41,7 +41,7 @@ export class ListingPublishService {
       if (listing._count.images === 0) {
         throw new BadRequestException('A listing must have at least one image before it can be published.');
       }
-      await this.validation.validateActiveSeller(sellerId);
+      await this.validation.validateActiveSeller(sellerId, true);
 
       const now = new Date();
       const expiresAt = new Date(now.getTime() + 5 * 365 * 24 * 60 * 60 * 1000);
@@ -56,7 +56,7 @@ export class ListingPublishService {
       this.logger.log(`[SUCCESS] Listing published: listingId=${listingId}, expiresAt=${expiresAt.toISOString()}`);
       return { listingId: result.id, status: result.status, publishedAt: result.publishedAt!, expiresAt: result.expiresAt! };
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof ForbiddenException || error instanceof BadRequestException) throw error;
+      if (error instanceof HttpException) throw error;
       this.logger.error(`[ERROR] Failed to publish listing=${listingId} - ${error instanceof Error ? error.message : 'Unknown error'}`);
       throw new BadRequestException('Unable to publish your listing at this time. Please try again later.');
     }

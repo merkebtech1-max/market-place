@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { CallSeller } from "./CallSeller";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -145,6 +146,7 @@ export function ReservationsView() {
                           <Button size="sm" variant="outline" onClick={() => cancel(item.id)} disabled={busyId === item.id}>
                             {t("reservation.cancel")}
                           </Button>
+                          {item.threadId && <CallSeller key={item.threadId} threadId={item.threadId} />}
                         </div>
                       )}
                       {item.status === "COMPLETED" && !item.hasRated && (

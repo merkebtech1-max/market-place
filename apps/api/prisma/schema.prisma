@@ -12,6 +12,8 @@ model User {
   id                 String                 @id @default(uuid())
   phone              String?                @unique
   phoneVerifiedAt    DateTime?
+  pickupPhone        String?
+  sharePickupPhone   Boolean                @default(false)
   email              String?                @unique
   emailVerifiedAt    DateTime?
   supabaseUserId     String?                @unique

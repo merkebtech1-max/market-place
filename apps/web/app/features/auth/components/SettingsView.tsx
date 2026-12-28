@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/Input";
 import { CameraIcon, CheckIcon, ShieldIcon } from "@/components/ui/Icon";
 import { getIsAuthenticated, getServerIsAuthenticated, subscribeAuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/il8n/LanguageProvider";
+import { PickupPhoneDialog } from "./PickupPhoneDialog";
 import {
   accountAvatarUrl,
   deleteProfileImage,
@@ -17,13 +19,19 @@ import {
 } from "../profile";
 
 export function SettingsView() {
+  const t = useTranslations();
   const isAuthenticated = useSyncExternalStore(subscribeAuthSession, getIsAuthenticated, getServerIsAuthenticated);
   const profile = useAccountProfile(isAuthenticated);
-  const [displayName, setDisplayName] = useState("");
-  const [bio, setBio] = useState("");
+  const [nameDraft, setDisplayName] = useState<string | null>(null);
+  const [bioDraft, setBio] = useState<string | null>(null);
+  const displayName = nameDraft ?? profile?.displayName ?? "";
+  const bio = bioDraft ?? profile?.bio ?? "";
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmPhone, setConfirmPhone] = useState(false);
+  const [sharingBusy, setSharingBusy] = useState(false);
+  const [sharingError, setSharingError] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
@@ -32,19 +40,10 @@ export function SettingsView() {
   const [photoSaved, setPhotoSaved] = useState(false);
 
   // Revoke the local preview only when it is replaced or the page unmounts.
-  const photoUrlRef = useRef<string | null>(null);
-  photoUrlRef.current = photo?.url ?? null;
+  const photoUrl = photo?.url;
   useEffect(() => {
-    return () => {
-      if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!profile) return;
-    setDisplayName(profile.displayName);
-    setBio(profile.bio ?? "");
-  }, [profile]);
+    if (photoUrl) return () => URL.revokeObjectURL(photoUrl);
+  }, [photoUrl]);
 
   if (!isAuthenticated) {
     return (
@@ -81,14 +80,12 @@ export function SettingsView() {
     setPhotoSaved(false);
     if (problem) return;
 
-    if (photo) URL.revokeObjectURL(photo.url);
     const url = URL.createObjectURL(file);
     setPhoto({ url, file });
     setPhotoBusy(true);
     try {
       await uploadProfileImage(file);
       setPhotoSaved(true);
-      URL.revokeObjectURL(url);
       setPhoto(null);
     } catch (cause) {
       setPhotoError(cause instanceof Error ? cause.message : "Unable to upload the photo.");
@@ -103,10 +100,7 @@ export function SettingsView() {
     setPhotoSaved(false);
     try {
       await deleteProfileImage();
-      if (photo) {
-        URL.revokeObjectURL(photo.url);
-        setPhoto(null);
-      }
+      setPhoto(null);
       setPhotoSaved(true);
     } catch (cause) {
       setPhotoError(cause instanceof Error ? cause.message : "Unable to remove the photo.");
@@ -117,6 +111,18 @@ export function SettingsView() {
 
   if (!profile) return <div className="h-72 animate-pulse rounded-card bg-ink/5" />;
 
+  async function changePhoneSharing(sharePickupPhone: boolean) {
+    setSharingBusy(true);
+    setSharingError("");
+    try {
+      await updateAccountProfile({ sharePickupPhone });
+    } catch (cause) {
+      setSharingError(cause instanceof Error ? cause.message : t("sellerPhone.error"));
+    } finally {
+      setSharingBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
@@ -124,15 +130,31 @@ export function SettingsView() {
         <p className="mt-1 text-sm text-ink-muted">Manage how your marketplace profile appears to other people.</p>
       </div>
 
-      {!profile.phone && (
-        <section className="flex gap-4 rounded-card bg-primary-soft p-5">
-          <ShieldIcon className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
-          <div>
-            <h2 className="font-semibold text-ink">Add your phone number for extra security</h2>
-            <p className="mt-1 max-w-2xl text-sm text-ink-muted">A phone number can help verify unusual account activity. It will not be displayed publicly.</p>
-            <Button type="button" size="sm" className="mt-4" disabled>Add phone number</Button>
-          </div>
-        </section>
+      <section className="flex gap-4 rounded-card bg-primary-soft p-5">
+        <ShieldIcon className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
+        <div>
+          <h2 className="font-semibold text-ink">{t(profile.pickupPhone ? "sellerPhone.confirmed" : "sellerPhone.title")}</h2>
+          {profile.pickupPhone ? (
+            <>
+              <p className="mt-1 text-sm text-ink-muted">{profile.pickupPhone}</p>
+              <Button type="button" variant="outline" size="sm" className="mt-3" disabled={sharingBusy} onClick={() => setConfirmPhone(true)}>{t("sellerPhone.edit")}</Button>
+              <label className="mt-4 flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5 accent-primary" checked={profile.sharePickupPhone ?? false}
+                  disabled={sharingBusy} onChange={(event) => void changePhoneSharing(event.target.checked)} />
+                {t("sellerPhone.share")}
+              </label>
+              {sharingError && <p role="alert" className="mt-2 text-sm text-danger">{sharingError}</p>}
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-ink-muted">{t("sellerPhone.required")}</p>
+              <Button type="button" size="sm" className="mt-4" onClick={() => setConfirmPhone(true)}>{t("sellerPhone.title")}</Button>
+            </>
+          )}
+        </div>
+      </section>
+      {confirmPhone && (
+        <PickupPhoneDialog initialPhone={profile.pickupPhone} onClose={() => setConfirmPhone(false)} onConfirmed={() => setConfirmPhone(false)} />
       )}
 
       <form onSubmit={submit} className="overflow-hidden rounded-card border border-border bg-surface">
