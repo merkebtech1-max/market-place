@@ -32,6 +32,19 @@ export interface ReservationCard {
   hasRated: boolean;
 }
 
+/** Reservation details visible to the seller who owns the listing. */
+export interface SellerReservationCard {
+  id: string;
+  listingId: string;
+  status: ReservationStatus;
+  expiresAt: Date;
+  createdAt: Date;
+  commissionCents: number | null;
+  payment: { status: PaymentStatus; amountCents: number; providerFeeCents: number; paidAt: Date | null } | null;
+  buyer: { id: string; displayName: string; phone: string | null; email: string | null; avatarKey: string | null };
+  listing: { id: string; title: string; priceCents: number; condition: string };
+}
+
 const RESERVATION_CARD_SELECT = {
   id: true,
   threadId: true,
@@ -118,6 +131,25 @@ export class ReservationListService {
       if (a.status !== ReservationStatus.RESERVED && b.status === ReservationStatus.RESERVED) return 1;
       return 0; // already sorted by createdAt DESC from the query
     });
+  }
+
+  async getSellerReservations(sellerId: string, listingId?: string): Promise<SellerReservationCard[]> {
+    const reservations = await this.prisma.reservation.findMany({
+      where: { sellerId, ...(listingId ? { listingId } : {}) },
+      select: {
+        id: true,
+        listingId: true,
+        status: true,
+        expiresAt: true,
+        createdAt: true,
+        commissionCents: true,
+        payment: { select: { status: true, amountCents: true, providerFeeCents: true, paidAt: true } },
+        buyer: { select: { id: true, displayName: true, phone: true, email: true, avatarKey: true } },
+        listing: { select: { id: true, title: true, priceCents: true, condition: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return reservations;
   }
 
   private toCard(row: ReservationRow, hasRated: boolean): ReservationCard {

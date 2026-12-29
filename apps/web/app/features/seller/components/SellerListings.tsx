@@ -181,7 +181,11 @@ export function SellerListings() {
             const cover = l.images[0];
             const canManage = MANAGEABLE_STATUSES.has(l.status);
             const editHref = `/dashboard/listings/${l.id}/edit`;
-            const primaryHref = l.status === "draft" ? editHref : listingHref(l.id, l.title);
+            const primaryHref = l.status === "draft"
+              ? editHref
+              : l.status === "reserved"
+                ? `/dashboard/listings/${l.id}`
+                : listingHref(l.id, l.title);
             return (
               <li key={l.id} className="rounded-card border border-border bg-surface p-3 transition hover:border-primary/20 hover:shadow-elevation-1">
                 <Link href={primaryHref} className="flex gap-3 rounded-control focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">

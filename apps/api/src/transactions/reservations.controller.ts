@@ -89,6 +89,16 @@ export class ReservationsController {
     return { success: true, data: reservations };
   }
 
+  @Get('seller')
+  @UseGuards(AuthGuard('jwt'))
+  async getSellerReservations(
+    @CurrentUser() user: TokenPayload,
+    @Query('listingId') listingId?: string,
+  ) {
+    const reservations = await this.reservationListService.getSellerReservations(user.sub, listingId);
+    return { success: true, data: reservations };
+  }
+
   @Get('pickup-phone/:threadId')
   @Header('Cache-Control', 'private, no-store')
   @UseGuards(AuthGuard('jwt'))

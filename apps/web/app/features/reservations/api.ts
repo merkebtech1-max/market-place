@@ -21,6 +21,23 @@ export type Reservation = {
   };
 };
 
+export type SellerReservation = {
+  id: string;
+  listingId: string;
+  status: ReservationStatus;
+  expiresAt: string;
+  createdAt: string;
+  commissionCents: number | null;
+  payment: {
+    status: string;
+    amountCents: number;
+    providerFeeCents: number;
+    paidAt: string | null;
+  } | null;
+  buyer: { id: string; displayName: string; phone: string | null; email: string | null; avatarKey: string | null };
+  listing: { id: string; title: string; priceCents: number; condition: string };
+};
+
 export type ReservationPaymentCheckout = {
   paymentId: string;
   checkoutUrl: string;
@@ -52,7 +69,7 @@ export async function initializeReservationPayment(listingId: string, threadId: 
 export async function getReservationPaymentStatus(paymentId: string) {
   const response = await authenticatedApiRequest<{ success: true; data: ReservationPaymentStatus }>(
     `/transactions/reservations/payment/${paymentId}/status`,
-    { cache: "no-store" }
+    { cache: "no-store", signal: AbortSignal.timeout(20_000) }
   );
   return response.data;
 }
@@ -61,6 +78,15 @@ export async function getMyReservations() {
   const response = await authenticatedApiRequest<{ success: true; data: Reservation[] }>(
     "/transactions/reservations/my",
     { cache: "no-store" }
+  );
+  return response.data;
+}
+
+export async function getSellerReservations(listingId?: string) {
+  const query = listingId ? `?listingId=${encodeURIComponent(listingId)}` : "";
+  const response = await authenticatedApiRequest<{ success: true; data: SellerReservation[] }>(
+    `/transactions/reservations/seller${query}`,
+    { cache: "no-store" },
   );
   return response.data;
 }
