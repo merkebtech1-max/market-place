@@ -128,8 +128,14 @@ export function ReservationsView() {
                           <Link href={listingHref(item.listing.id, item.listing.title)} className="line-clamp-2 font-semibold text-ink hover:text-primary">
                             {item.listing.title}
                           </Link>
-                          <p className="mt-1 text-sm font-bold text-primary">{formatETB(item.listing.priceCents, locale)}</p>
+                          <p className="mt-1 text-sm font-bold text-primary">{formatETB(item.agreedPriceCents ?? item.listing.priceCents, locale)}</p>
                           <p className="text-xs text-ink-muted">{item.listing.seller.displayName}</p>
+                          {item.payment && (
+                            <div className="mt-1 text-xs text-ink-muted">
+                              <p>Paid: <span className="font-medium text-ink">{formatETB(item.payment.amountCents, locale)}</span></p>
+                              <p>Remaining to pay: <span className="font-semibold text-primary">{formatETB(Math.max(0, (item.agreedPriceCents ?? item.listing.priceCents) - item.payment.amountCents), locale)}</span></p>
+                            </div>
+                          )}
                         </div>
                         <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
                           {t(`reservation.status.${item.status.toLowerCase()}`)}

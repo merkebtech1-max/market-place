@@ -299,6 +299,7 @@ model Reservation {
   threadId         String            @unique
   buyerId          String
   sellerId         String
+  agreedPriceCents Int?
   commissionTierId String?
   commissionCents  Int?
   status           ReservationStatus @default(RESERVED)

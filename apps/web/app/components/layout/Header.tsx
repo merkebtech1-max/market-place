@@ -202,7 +202,7 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-border bg-surface shadow-elevation-1">
       <div className="flex h-12 items-center justify-between px-2 md:hidden">
         <Link href="/home" aria-label={t("nav.home")} className="flex items-center text-primary">
-          <Image src="/image/logo.png" alt={t("brand.name")} width={92} height={40} className="h-9 w-[82px] object-contain" />
+          <Image src="/image/logo.png" alt={t("brand.name")} width={104} height={46} className="h-10 w-[96px] object-contain" />
         </Link>
         <div className="flex items-center">
           {isAuthenticated && (
@@ -241,7 +241,7 @@ export function Header() {
             alt={t("brand.name")}
             width={92}
             height={40}
-            className="h-9 w-[82px] object-contain"
+            className="h-10 w-[96px] object-contain"
           />
         </Link>
 
@@ -291,7 +291,7 @@ export function Header() {
         <div className="fixed inset-0 z-[70] h-dvh w-screen overflow-y-auto overscroll-contain bg-surface md:hidden">
           <div className="flex h-12 items-center justify-between border-b border-border px-2">
             <Link href="/home" onClick={() => setMobileMenuOpen(false)} aria-label={t("nav.home")}>
-              <Image src="/image/logo.png" alt={t("brand.name")} width={92} height={40} className="h-9 w-[82px] object-contain" />
+              <Image src="/image/logo.png" alt={t("brand.name")} width={104} height={46} className="h-10 w-[96px] object-contain" />
             </Link>
             <div className="flex items-center">
               {isAuthenticated && (

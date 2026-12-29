@@ -24,7 +24,7 @@ export function HomeHero() {
       )}
     >
       <Image
-        src="/hero.png"
+        src="/hero.jpg"
         alt=""
         fill
         priority

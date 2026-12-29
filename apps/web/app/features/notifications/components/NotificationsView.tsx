@@ -76,6 +76,7 @@ export function NotificationsView() {
 
   function notificationHref(item: AppNotification) {
     if (item.data?.path?.startsWith("/") && !item.data.path.startsWith("//")) return item.data.path;
+    if (item.type.startsWith("RESERVATION_") && item.data?.listingId) return `/dashboard/listings/${item.data.listingId}`;
     if (item.type.startsWith("RESERVATION_")) return "/reservations";
     if (item.type.startsWith("LISTING_")) return item.data?.listingId ? `/dashboard/listings/${item.data.listingId}` : "/dashboard/listings";
     if (item.type.startsWith("RATING_")) return "/dashboard";

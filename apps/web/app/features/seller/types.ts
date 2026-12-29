@@ -17,7 +17,10 @@ export interface ListingEdit {
   isDraft: boolean;
 }
 
-export type SellerListing = Listing & { savedAttributes?: Record<string, unknown> };
+export type SellerListing = Listing & {
+  savedAttributes?: Record<string, unknown>;
+  reservationSummary?: { status: string; agreedPriceCents: number | null; paidCents: number } | null;
+};
 
 export class SellerListingError extends Error {
   constructor(public code: "not_found" | "bad_transition" | "invalid") {

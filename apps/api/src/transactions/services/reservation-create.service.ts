@@ -56,10 +56,7 @@ export class ReservationCreateService {
     buyerId: string,
     listingId: string,
     threadId: string,
-    commission?: Pick<
-      ReservationFeeQuote,
-      'commissionTierId' | 'commissionCents'
-    >,
+    commission?: Pick<ReservationFeeQuote, 'commissionTierId' | 'commissionCents'> & { agreedPriceCents?: number },
   ): Promise<ReservationResponse> {
     this.logger.log(
       `[START] Creating reservation for listing=${listingId}, thread=${threadId}, buyer=${buyerId}`,
@@ -249,6 +246,7 @@ export class ReservationCreateService {
             {
               listingTitle: listing.title,
             },
+            { reservationId: reactivated.id, listingId: listing.id, path: `/dashboard/listings/${listing.id}` },
           );
           return reactivated;
         }
@@ -295,6 +293,7 @@ export class ReservationCreateService {
               threadId,
               buyerId,
               sellerId: listing.sellerId,
+              agreedPriceCents: commission?.agreedPriceCents,
               status: ReservationStatus.RESERVED,
               expiresAt,
               completionMethod: null,
@@ -343,6 +342,7 @@ export class ReservationCreateService {
         {
           listingTitle: listing.title,
         },
+        { reservationId: reservation.id, listingId: listing.id, path: `/dashboard/listings/${listing.id}` },
       );
 
       return {

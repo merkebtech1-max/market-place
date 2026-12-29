@@ -67,12 +67,12 @@ type ListingPage = {
 
 const categoryVisuals: Record<string, Pick<Category, "icon" | "imageUrl">> = {
   "phones-tablets": { icon: "📱", imageUrl: "/phone/Screenshot 2026-09-06 222848.png" },
-  electronics: { icon: "🖥️", imageUrl: "/elecronics/Screenshot 2026-09-06 222355.png" },
+  electronics: { icon: "🖥️", imageUrl: "/category/electronics.png" },
   vehicles: { icon: "🚗", imageUrl: "/vehicle/Screenshot 2026-09-06 153515.png" },
   furniture: { icon: "🛋️", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
   fashion: { icon: "👗", imageUrl: "/category/designer.png" },
   "womens-fashion": { icon: "👗", imageUrl: "/category/women.png" },
-  "mens-fashion": { icon: "👕", imageUrl: "/category/men.png" },
+  "mens-fashion": { icon: "👕", imageUrl: "/category/mens-fashion.png" },
   "kids-fashion": { icon: "🧸", imageUrl: "/category/kids.png" },
   home: { icon: "🏠", imageUrl: "/category/home.png" },
   "books-media": { icon: "📚", imageUrl: "/category/books-media.png" },

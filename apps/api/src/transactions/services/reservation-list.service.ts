@@ -30,6 +30,8 @@ export interface ReservationCard {
   createdAt: Date;
   listing: ReservationListingCard;
   hasRated: boolean;
+  agreedPriceCents: number | null;
+  payment: { status: PaymentStatus; amountCents: number } | null;
 }
 
 /** Reservation details visible to the seller who owns the listing. */
@@ -40,6 +42,7 @@ export interface SellerReservationCard {
   expiresAt: Date;
   createdAt: Date;
   commissionCents: number | null;
+  agreedPriceCents: number | null;
   payment: { status: PaymentStatus; amountCents: number; providerFeeCents: number; paidAt: Date | null } | null;
   buyer: { id: string; displayName: string; phone: string | null; pickupPhone: string | null; email: string | null; avatarKey: string | null };
   listing: { id: string; title: string; priceCents: number; condition: string; firstImage: { storageKey: string; width: number | null; height: number | null } | null };
@@ -51,6 +54,8 @@ const RESERVATION_CARD_SELECT = {
   status: true,
   expiresAt: true,
   createdAt: true,
+  agreedPriceCents: true,
+  payment: { select: { status: true, amountCents: true } },
   listing: {
     select: {
       id: true,
@@ -139,6 +144,7 @@ export class ReservationListService {
       select: {
         id: true,
         listingId: true,
+        agreedPriceCents: true,
         status: true,
         expiresAt: true,
         createdAt: true,
@@ -175,6 +181,8 @@ export class ReservationListService {
       expiresAt: row.expiresAt,
       createdAt: row.createdAt,
       hasRated,
+      agreedPriceCents: row.agreedPriceCents,
+      payment: row.payment,
       listing: {
         id: row.listing.id,
         title: row.listing.title,

@@ -23,6 +23,7 @@ type ApiSellerListing = {
   city: { nameEn: string };
   subcity: { nameEn: string } | null;
   images: Array<{ id: string; storageKey: string; width: number | null; height: number | null }>;
+  reservationSummary: { status: string; agreedPriceCents: number | null; paidCents: number } | null;
 };
 
 function toSellerListing(value: ApiSellerListing): SellerListing {
@@ -65,6 +66,7 @@ function toSellerListing(value: ApiSellerListing): SellerListing {
     viewCount: value.viewCount,
     saveCount: value.saveCount,
     promotion: null,
+    reservationSummary: value.reservationSummary,
   };
 }
 

@@ -109,15 +109,6 @@ export function ListingFilters({
         <option value="30d">{t("search.last30d")}</option>
       </Select>
 
-      <label className="flex items-center gap-2 text-sm text-ink">
-        <input
-          type="checkbox"
-          className="h-4.5 w-4.5 rounded border-border text-primary focus-visible:outline-2 focus-visible:outline-primary"
-          checked={Boolean(value.swap)}
-          onChange={(e) => onChange({ swap: e.target.checked || undefined })}
-        />
-        {t("common.openToSwap")}
-      </label>
     </div>
   );
 }

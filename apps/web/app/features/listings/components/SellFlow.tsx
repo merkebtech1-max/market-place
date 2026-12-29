@@ -19,6 +19,7 @@ import {
   uploadListingImage,
 } from "@/features/listings/api";
 import { useLanguage, useTranslations } from "@/il8n/LanguageProvider";
+import { formatETB } from "@/lib/utils";
 import {
   getIsAuthenticated,
   getServerIsAuthenticated,
@@ -175,6 +176,16 @@ function findLocation(
   return null;
 }
 
+function fixedReservationFeeCents(priceCents: number): number | null {
+  if (!Number.isSafeInteger(priceCents) || priceCents <= 1_000) return null;
+  if (priceCents <= 5_000) return 500;
+  if (priceCents <= 10_000) return 1_000;
+  if (priceCents <= 50_000) return 1_500;
+  if (priceCents <= 100_000) return 2_500;
+  if (priceCents <= 500_000) return 3_000;
+  return 5_000;
+}
+
 export function SellFlow() {
   const t = useTranslations();
   const { locale } = useLanguage();
@@ -291,6 +302,13 @@ export function SellFlow() {
   const selectedCity = draft.city === addisAbaba?.id ? addisAbaba : null;
   const selectedSubcity = selectedCity?.children?.find((location) => location.id === draft.subcity) ?? null;
   const subcities = selectedCity?.children ?? [];
+  const pricePreview = useMemo(() => {
+    const price = Number(draft.priceEtb);
+    if (!Number.isFinite(price)) return null;
+    const priceCents = Math.round(price * 100);
+    const reservationFeeCents = fixedReservationFeeCents(priceCents);
+    return reservationFeeCents === null ? null : { priceCents, reservationFeeCents };
+  }, [draft.priceEtb]);
 
   function patch(next: Partial<SellDraft>) {
     setDraft((prev) => ({ ...prev, ...next }));
@@ -875,6 +893,24 @@ export function SellFlow() {
               error={errors.priceEtb}
               required
             />
+
+            {pricePreview && (
+              <div className="rounded-card border border-primary/20 bg-primary-soft/40 p-4" aria-live="polite">
+                <p className="text-sm text-ink-muted">{t("sell.reservationFeePreviewHint")}</p>
+                <dl className="mt-3 space-y-2 text-sm">
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-ink-muted">{t("sell.reservationFeePreview")}</dt>
+                    <dd className="font-medium text-ink">{formatETB(pricePreview.reservationFeeCents, locale)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-t border-primary/15 pt-2">
+                    <dt className="font-semibold text-ink">{t("sell.sellerReceivesPreview")}</dt>
+                    <dd className="text-lg font-bold text-primary">
+                      {formatETB(pricePreview.priceCents - pricePreview.reservationFeeCents, locale)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-4">
               <label className="flex items-center gap-2 text-sm text-ink">

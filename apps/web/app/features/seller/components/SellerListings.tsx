@@ -210,6 +210,12 @@ export function SellerListings() {
                       </Badge>
                     </div>
                     <p className="text-sm font-bold text-primary">{formatETB(l.priceCents, locale)}</p>
+                    {l.status === "reserved" && l.reservationSummary && (
+                      <div className="mt-1 text-xs text-ink-muted">
+                        <p>Paid reservation fee: <span className="font-medium text-ink">{formatETB(l.reservationSummary.paidCents, locale)}</span></p>
+                        <p>Remaining to receive: <span className="font-semibold text-primary">{formatETB(Math.max(0, (l.reservationSummary.agreedPriceCents ?? l.priceCents) - l.reservationSummary.paidCents), locale)}</span></p>
+                      </div>
+                    )}
                     <p className="text-xs text-ink-muted">
                       {t("dashboard.stats", { views: l.viewCount, saves: l.saveCount })}
                     </p>

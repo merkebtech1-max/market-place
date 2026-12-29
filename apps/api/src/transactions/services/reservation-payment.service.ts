@@ -461,6 +461,7 @@ export class ReservationPaymentService {
       {
         commissionTierId: initialization.commission.commissionTierId,
         commissionCents: initialization.commission.commissionCents,
+        agreedPriceCents: initialization.commission.listingPriceCents,
       },
     );
     const paidAtValue =

@@ -8,11 +8,11 @@ import { Select } from "@/components/ui/Select";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
 import type { Listing, ListingCondition } from "@/features/listings/types";
 import { useTranslations } from "@/il8n/LanguageProvider";
-import { getLocationTree } from "../api";
+import { getCategories } from "../api";
 
 const CONDITIONS: ListingCondition[] = ["new", "like_new", "good", "fair", "for_parts"];
 
-/** Location + condition dropdowns under Browse categories; filters the home feed. */
+/** Category + condition dropdowns under the home hero; filters the home feed. */
 export function HomeBrowseFilters({
   listings,
   defaultCity,
@@ -23,49 +23,41 @@ export function HomeBrowseFilters({
   defaultSubcity: string;
 }) {
   const t = useTranslations();
-  const [locations, setLocations] = useState<Awaited<ReturnType<typeof getLocationTree>>>([]);
+  const [categories, setCategories] = useState<Awaited<ReturnType<typeof getCategories>>>([]);
   useEffect(() => {
     let active = true;
-    getLocationTree().then((tree) => {
-      if (active) setLocations(tree);
-    }).catch(() => {
-      // Keep the listing-derived fallback if the location service is unavailable.
-    });
+    getCategories().then((items) => {
+      if (active) setCategories(items);
+    }).catch(() => setCategories([]));
     return () => { active = false; };
   }, []);
-  const subcityOptions = useMemo(() => {
-    const city = locations
-      .flatMap((region) => region.children ?? [])
-      .find((candidate) => candidate.nameEn === defaultCity);
-    const complete = city?.children?.map((location) => location.nameEn) ?? [];
-    if (complete.length > 0) return complete;
-    return [...new Set(listings.filter((listing) => listing.city === defaultCity).map((listing) => listing.subcity))];
-  }, [locations, listings, defaultCity]);
-  const [subcity, setSubcity] = useState(defaultSubcity);
+  const [categoryId, setCategoryId] = useState("");
   const [condition, setCondition] = useState<ListingCondition | "">("");
 
   const filtered = useMemo(() => {
     return listings.filter((l) => {
-      if (subcity && l.subcity !== subcity) return false;
+      if (categoryId && l.categoryId !== categoryId) return false;
       if (condition && l.condition !== condition) return false;
       return true;
     });
-  }, [listings, subcity, condition]);
+  }, [listings, categoryId, condition]);
+
+  const selectedCategory = categories.find((category) => category.id === categoryId);
 
   return (
     <div className="space-y-6">
-      <section aria-label={t("home.feedTitle", { location: subcity || defaultSubcity || t("search.anyLocation") })}>
+      <section aria-label={t("home.feedTitle", { location: t("search.anyCategory") })}>
         <div className="mb-4 hidden flex-wrap items-center gap-2 sm:gap-3 md:flex">
           <Select
             wrapperClassName="min-w-0 flex-1 basis-28 sm:basis-40"
-            value={subcity}
-            onChange={(e) => setSubcity(e.target.value)}
-            aria-label={t("search.location")}
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            aria-label={t("search.category")}
           >
-            <option value="">{t("search.anyLocation")}</option>
-            {subcityOptions.map((s) => (
-              <option key={s} value={s}>
-                {s}
+            <option value="">{t("search.anyCategory")}</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.nameEn}
               </option>
             ))}
           </Select>
@@ -85,8 +77,8 @@ export function HomeBrowseFilters({
           </Select>
 
           <ButtonLink
-            href={`/search${subcity || condition ? `?${new URLSearchParams({
-              ...(subcity ? { subcity } : {}),
+            href={`/search${categoryId || condition ? `?${new URLSearchParams({
+              ...(selectedCategory ? { category: selectedCategory.slug } : {}),
               ...(condition ? { condition } : {}),
             }).toString()}` : ""}`}
             variant="ghost"

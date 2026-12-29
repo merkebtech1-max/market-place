@@ -8,7 +8,9 @@ export type Reservation = {
   status: ReservationStatus;
   expiresAt: string;
   createdAt: string;
+  agreedPriceCents: number | null;
   hasRated: boolean;
+  payment: { status: string; amountCents: number } | null;
   listing: {
     id: string;
     title: string;
@@ -28,6 +30,7 @@ export type SellerReservation = {
   expiresAt: string;
   createdAt: string;
   commissionCents: number | null;
+  agreedPriceCents: number | null;
   payment: {
     status: string;
     amountCents: number;
