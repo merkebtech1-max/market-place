@@ -556,6 +556,12 @@
     "rateSeller": "ለሻጩ ደረጃ ይስጡ",
     "rated": "ለሻጩ ደረጃ ተሰጥቷል",
     "expires": "የሚያበቃው: {date}",
+    "viewDetails": "የማስያዣ ዝርዝሮችን ይመልከቱ",
+    "detailsTitle": "የማስያዣ ዝርዝሮች",
+    "statusLabel": "ሁኔታ",
+    "itemPrice": "የዕቃ ዋጋ",
+    "paid": "የተከፈለ",
+    "expiresLabel": "የሚያበቃው",
     "sellerDetail": {
       "loadError": "የማስያዣ ዝርዝሮችን መጫን አልተቻለም።",
       "notFound": "ማስያዣው አልተገኘም",

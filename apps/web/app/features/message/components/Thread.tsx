@@ -18,7 +18,6 @@ import { ReserveButton } from "@/features/reservations/ReserveButton";
 import { CallSeller } from "@/features/reservations/components/CallSeller";
 import type { ChatMessage, Conversation } from "../types";
 
-import { MeetupSheet } from "./MeetupSheet";
 import { OfferSheet } from "./OfferSheet";
 import { ReportSheet, type ReportTarget } from "./ReportSheet";
 
@@ -35,7 +34,6 @@ export function Thread({ id }: { id: string }) {
   const [draft, setDraft] = useState("");
   const historyRef = useRef<HTMLUListElement>(null);
   const followLatest = useRef(true);
-  const [meetupOpen, setMeetupOpen] = useState(false);
   const [report, setReport] = useState<{ target: ReportTarget; id: string }>();
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState("");
@@ -87,12 +85,6 @@ export function Thread({ id }: { id: string }) {
       setSending(false);
     }
   };
-
-  const proposeMeetup = ({ place, when }: { place: string; when: string }) =>
-    setMessages((m) => [
-      ...m,
-      { id: `u${m.length}`, mine: true, kind: "meetup", body: place, when, meetupStatus: "proposed", sentAt: new Date().toISOString() },
-    ]);
 
   const acceptMeetup = (msgId: string) =>
     setMessages((m) => m.map((x) => (x.id === msgId ? { ...x, meetupStatus: "accepted" as const } : x)));
@@ -204,10 +196,6 @@ export function Thread({ id }: { id: string }) {
             {convo.listingTitle} · {formatETB(convo.listingPriceCents, locale)}
           </p>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => setMeetupOpen(true)} aria-label={t("meetup.title")}>
-          <MapPinIcon className="h-4 w-4" />
-          <span className="hidden sm:inline">{t("meetup.short")}</span>
-        </Button>
         <details className="relative shrink-0">
           <summary className="grid min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-control text-lg hover:bg-paper" aria-label={t("chat.options")}>⋯</summary>
           <div className="absolute right-0 top-full z-10 grid min-w-44 rounded-control border border-border bg-surface p-1 shadow-elevation-2">
@@ -367,7 +355,6 @@ export function Thread({ id }: { id: string }) {
           </Button>
         </form>
       </div>
-      <MeetupSheet open={meetupOpen} onOpenChange={setMeetupOpen} onSubmit={proposeMeetup} />
       {report && <ReportSheet
         open
         onOpenChange={(open) => { if (!open) setReport(undefined); }}

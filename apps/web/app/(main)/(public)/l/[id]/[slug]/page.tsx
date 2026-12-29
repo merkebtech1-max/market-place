@@ -7,6 +7,7 @@ import { ListingGallery } from "@/features/listings/components/ListingGallery";
 import { ListingActions } from "@/features/listings/components/ListingActions";
 import { ReportListingButton } from "@/features/message/components/ReportListingButton";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
+import { ListingViewTracker } from "@/features/listings/components/ListingViewTracker";
 import { Price } from "@/features/listings/components/Price";
 import { SellerHeader } from "@/features/profiles/components/SellerHeader";
 import { T } from "@/il8n/T";
@@ -64,6 +65,7 @@ export default async function ListingDetailPage({ params }: DetailPageProps) {
 
   return (
     <Container className="py-3 sm:py-5">
+      <ListingViewTracker listingId={listing.id} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
         <ListingGallery images={listing.images} title={listing.title} />
         <aside className="space-y-4 lg:sticky lg:top-24">

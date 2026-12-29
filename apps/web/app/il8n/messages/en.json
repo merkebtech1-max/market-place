@@ -556,6 +556,12 @@
     "rateSeller": "Rate seller",
     "rated": "Seller rated",
     "expires": "Expires: {date}",
+    "viewDetails": "View reservation details",
+    "detailsTitle": "Reservation details",
+    "statusLabel": "Status",
+    "itemPrice": "Item price",
+    "paid": "Paid",
+    "expiresLabel": "Expires",
     "sellerDetail": {
       "loadError": "Unable to load reservation details.",
       "notFound": "Reservation not found",

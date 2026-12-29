@@ -6,13 +6,13 @@ import { useLanguage } from "@/il8n/LanguageProvider";
 export const marketplaceCategories = [
   { href: "/c/womens-fashion", en: "Women", am: "ሴቶች" },
   { href: "/c/mens-fashion", en: "Men", am: "ወንዶች" },
-  { href: "/search?q=designer", en: "Designer", am: "ዲዛይነር" },
+  { href: "/c/fashion", en: "Designer", am: "ዲዛይነር" },
   { href: "/c/kids-fashion", en: "Kids", am: "ልጆች" },
   { href: "/c/home", en: "Home", am: "ቤት" },
   { href: "/c/electronics", en: "Electronics", am: "ኤሌክትሮኒክስ" },
-  { href: "/search?q=books", en: "Books & Media", am: "መጻሕፍት እና ሚዲያ" },
-  { href: "/search?q=collectibles", en: "Hobbies & collectibles", am: "የትርፍ ጊዜ እና ስብስቦች" },
-  { href: "/search?q=sports", en: "Sports", am: "ስፖርት" },
+  { href: "/c/books-media", en: "Books & Media", am: "መጻሕፍት እና ሚዲያ" },
+  { href: "/c/hobbies-collectibles", en: "Hobbies & collectibles", am: "የትርፍ ጊዜ እና ስብስቦች" },
+  { href: "/c/sports", en: "Sports", am: "ስፖርት" },
 ] as const;
 
 /** Slim, text-only marketplace navigation matching the desktop catalog bar. */

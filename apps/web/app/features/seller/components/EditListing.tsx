@@ -42,7 +42,6 @@ export function EditListing({ id }: { id: string }) {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [negotiable, setNegotiable] = useState(false);
-  const [swap, setSwap] = useState(false);
   const [errors, setErrors] = useState<{ title?: string; price?: string }>({});
   const [saving, setSaving] = useState(false);
   const [photos, setPhotos] = useState<QueuedPhoto[]>([]);
@@ -63,7 +62,6 @@ export function EditListing({ id }: { id: string }) {
         setDescription(l.description);
         setPrice(String(l.priceCents / 100));
         setNegotiable(l.isNegotiable);
-        setSwap(l.acceptsSwap);
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
@@ -129,7 +127,7 @@ export function EditListing({ id }: { id: string }) {
         description,
         priceCents: cents,
         isNegotiable: negotiable,
-        acceptsSwap: swap,
+        acceptsSwap: false,
         attributes: listing.savedAttributes,
         isDraft: listing.status === "draft",
       });
@@ -378,10 +376,6 @@ export function EditListing({ id }: { id: string }) {
           <label className="flex items-center gap-3 rounded-control border border-border px-3 py-3 text-sm text-ink">
             <input type="checkbox" checked={negotiable} onChange={(e) => setNegotiable(e.target.checked)} className="h-5 w-5 accent-primary" />
             {t("common.negotiable")}
-          </label>
-          <label className="flex items-center gap-3 rounded-control border border-border px-3 py-3 text-sm text-ink">
-            <input type="checkbox" checked={swap} onChange={(e) => setSwap(e.target.checked)} className="h-5 w-5 accent-primary" />
-            {t("common.openToSwap")}
           </label>
         </div>
         {saveError && (
