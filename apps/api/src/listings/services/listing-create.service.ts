@@ -34,7 +34,9 @@ export class ListingCreateService {
           sellerId,
           categoryId: dto.categoryId,
           title: dto.title,
-          description: dto.description,
+          // An empty description is valid; keep an empty string for the required
+          // database column while allowing the form to leave it blank.
+          description: dto.description ?? '',
           condition: dto.condition,
           priceCents: dto.priceCents,
           isNegotiable: dto.isNegotiable ?? false,

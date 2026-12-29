@@ -12,6 +12,8 @@ import { ApiError } from "@/lib/api";
 import { storageImageUrl } from "@/lib/storage";
 import { formatETB } from "@/lib/utils";
 import { AdminReservations } from "./AdminReservations";
+import { AdminRevenue } from "./AdminRevenue";
+import { AdminAnnouncements } from "./AdminAnnouncements";
 import {
   getAdminAuditLogs,
   getAdminListingDetail,
@@ -19,6 +21,7 @@ import {
   getAdminOverview,
   getAdminReportDetail,
   getAdminReports,
+  getAdminUserDetail,
   getAdminUsers,
   getReservationFeeTiers,
   moderateAdminListing,
@@ -32,6 +35,7 @@ import type {
   AdminReport,
   AdminReportDetail,
   AdminUser,
+  AdminUserDetail,
   AuditLogEntry,
   PageResponse,
   ReportAction,
@@ -40,7 +44,7 @@ import type {
   ReservationFeeTier,
 } from "../types";
 
-export type AdminSection = "overview" | "moderation" | "users" | "audit" | "pricing" | "reservations";
+export type AdminSection = "overview" | "moderation" | "users" | "audit" | "pricing" | "reservations" | "announcements" | "revenue";
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 401) return "Sign in with a moderator or administrator account to continue.";
@@ -375,6 +379,50 @@ const userActions = {
 
 type UserAction = keyof typeof userActions;
 
+function UserDetails({ userId, close }: { userId: string; close: () => void }) {
+  const [user, setUser] = useState<AdminUserDetail>();
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getAdminUserDetail(userId, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setUser(data); })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(errorMessage(cause)); });
+    return () => controller.abort();
+  }, [userId, revision]);
+
+  return (
+    <Dialog open title="User details" className="sm:max-w-xl" onOpenChange={(open) => { if (!open) close(); }}>
+      {error ? <LoadError message={error} retry={() => { setError(""); setRevision((value) => value + 1); }} /> : !user ? <Loading /> : (
+        <div className="space-y-5 text-sm text-ink">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="break-words text-lg font-semibold">{user.displayName || "Unnamed user"}</h3>
+              <p className="break-all text-xs text-ink-muted">{user.id}</p>
+            </div>
+            <StatusBadge value={user.status} />
+          </div>
+          <dl className="grid grid-cols-2 gap-3 rounded-control bg-paper p-3">
+            <div><dt className="text-ink-muted">Role</dt><dd>{user.role}</dd></div>
+            <div><dt className="text-ink-muted">Joined</dt><dd>{new Date(user.createdAt).toLocaleDateString()}</dd></div>
+            <div><dt className="text-ink-muted">Rating</dt><dd>{user.ratingCount > 0 ? `${user.ratingAvg} / 5 · ${user.ratingCount} ratings` : "No ratings yet"}</dd></div>
+          </dl>
+          {user.bio && <section><h3 className="font-semibold">Bio</h3><p className="mt-1 whitespace-pre-wrap break-words text-ink-muted">{user.bio}</p></section>}
+          <section>
+            <h3 className="font-semibold">Listing activity</h3>
+            <p className="mt-1 text-ink-muted">{user.activity.totalListings} total · {user.activity.activeListings} active · {user.activity.soldListings} sold · {user.activity.removedListings} removed</p>
+          </section>
+          <section>
+            <h3 className="font-semibold">Reports against this account</h3>
+            <p className="mt-1 text-ink-muted">{user.reportSummary.total} total · {user.reportSummary.pending} pending · {user.reportSummary.resolved} resolved · {user.reportSummary.dismissed} dismissed</p>
+          </section>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
 function UsersPanel() {
   const [result, setResult] = useState<PageResponse<AdminUser>>();
   const [draftSearch, setDraftSearch] = useState("");
@@ -385,6 +433,7 @@ function UsersPanel() {
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [viewedUserId, setViewedUserId] = useState<string>();
   const [confirmation, setConfirmation] = useState<{ user: AdminUser; action: UserAction }>();
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -474,7 +523,11 @@ function UsersPanel() {
             <thead className="bg-paper text-ink-muted"><tr><th className="p-3">User</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Listings</th><th className="p-3">Actions</th></tr></thead>
             <tbody>{result.data.map((user) => (
               <tr key={user.id} className="border-t border-border">
-                <td className="p-3"><p className="font-medium text-ink">{user.displayName || "Unnamed user"}</p><p className="text-xs text-ink-muted">{user.id}</p></td>
+                <td className="p-3">
+                  <p className="font-medium text-ink">{user.displayName || "Unnamed user"}</p>
+                  <p className="text-xs text-ink-muted">{user.id}</p>
+                  <Button type="button" variant="link" size="sm" className="mt-1" aria-label={`View user ${user.displayName || user.id}`} onClick={() => setViewedUserId(user.id)}>View user</Button>
+                </td>
                 <td className="p-3">{user.role}</td><td className="p-3"><StatusBadge value={user.status} /></td><td className="p-3">{user.activity.totalListings}</td>
                 <td className="p-3"><div className="flex gap-2">
                   {user.role === "USER" && user.status === "ACTIVE" && <Button size="sm" variant="outline" onClick={() => chooseAction(user, "suspend")}>Suspend</Button>}
@@ -512,6 +565,7 @@ function UsersPanel() {
           {actionError && <p role="alert" className="mt-3 text-sm text-danger">{actionError}</p>}
         </Dialog>
       )}
+      {viewedUserId && <UserDetails key={viewedUserId} userId={viewedUserId} close={() => setViewedUserId(undefined)} />}
     </div>
   );
 }
@@ -847,7 +901,7 @@ function PricingPanel() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="reservation-fee-tiers" className="text-lg font-semibold text-ink">Reservation fee tiers</h2>
-          <p className="mt-1 text-sm text-ink-muted">The rate applies to the full listing price. Optional minimum and maximum fees apply to the result.</p>
+          <p className="mt-1 text-sm text-ink-muted">A fixed reservation fee is charged according to the listing price range.</p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={refresh}>Refresh</Button>
       </div>
@@ -857,7 +911,7 @@ function PricingPanel() {
         <div className="overflow-x-auto rounded-card border border-border bg-surface">
           <table className="w-full min-w-[540px] text-left text-sm">
             <thead className="bg-paper text-ink-muted">
-              <tr>{["Listing price", "Rate", "Minimum fee", "Maximum fee", "Status"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr>
+              <tr>{["Listing price", "Reservation fee", "Status"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr>
             </thead>
             <tbody>
               {tiers.map((tier) => (
@@ -865,9 +919,7 @@ function PricingPanel() {
                   <th scope="row" className="p-3 font-medium">
                     {tierAmount.format(tier.minPriceCents / 100)}{tier.maxPriceCents == null ? " and up" : ` to ${tierAmount.format(tier.maxPriceCents / 100)}`}
                   </th>
-                  <td className="p-3">{tier.percentageBps / 100}%</td>
-                  <td className="p-3">{tier.minFeeCents == null ? "None" : tierAmount.format(tier.minFeeCents / 100)}</td>
-                  <td className="p-3">{tier.maxFeeCents == null ? "None" : tierAmount.format(tier.maxFeeCents / 100)}</td>
+                  <td className="p-3">{tier.minFeeCents != null && tier.minFeeCents === tier.maxFeeCents ? tierAmount.format(tier.minFeeCents / 100) : `${tier.percentageBps / 100}%`}</td>
                   <td className="p-3"><StatusBadge value={tier.isActive ? "Active" : "Inactive"} /></td>
                 </tr>
               ))}
@@ -887,6 +939,8 @@ export function AdminConsole({ section }: { section: AdminSection }) {
     audit: ["Audit log", "See who made changes and when."],
     pricing: ["Pricing", "View the reservation fee tiers configured for the marketplace."],
     reservations: ["Reservations", "Review recent reservations and their payment status."],
+    announcements: ["Announcements", "Send an in-app notification to one user or all active users."],
+    revenue: ["Revenue", "Track reservations and verified fees collected."],
   }[section];
   return (
     <main className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 sm:px-7 sm:pt-8 lg:px-10">
@@ -900,6 +954,8 @@ export function AdminConsole({ section }: { section: AdminSection }) {
       {section === "audit" && <AuditPanel />}
       {section === "pricing" && <PricingPanel />}
       {section === "reservations" && <AdminReservations />}
+      {section === "announcements" && <AdminAnnouncements />}
+      {section === "revenue" && <AdminRevenue />}
     </main>
   );
 }

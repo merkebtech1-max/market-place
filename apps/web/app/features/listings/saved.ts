@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { getAuthSession } from "@/lib/auth";
 import { saveListing, unsaveListing } from "./api";
 
 export const SAVED_STORAGE_KEY = "merkeb.saved";
+export const SAVED_LISTINGS_CHANGED_EVENT = "merkeb:saved-listings-changed";
 
 const listeners = new Set<() => void>();
 const EMPTY: string[] = [];
@@ -57,6 +59,7 @@ export function replaceSavedIds(ids: string[]) {
 }
 
 async function toggle(id: string) {
+  const userId = getAuthSession()?.userId;
   const ids = read();
   const wasSaved = ids.includes(id);
   const next = wasSaved ? ids.filter((x) => x !== id) : [id, ...ids];
@@ -64,6 +67,9 @@ async function toggle(id: string) {
   try {
     if (wasSaved) await unsaveListing(id);
     else await saveListing(id);
+    if (userId && getAuthSession()?.userId === userId) {
+      window.dispatchEvent(new Event(SAVED_LISTINGS_CHANGED_EVENT));
+    }
   } catch (error) {
     write(ids);
     throw error;

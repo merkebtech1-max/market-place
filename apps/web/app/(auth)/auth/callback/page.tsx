@@ -9,6 +9,7 @@ import { GOOGLE_RETURN_TO_KEY } from "@/features/auth/components/GoogleLoginButt
 import { useTranslations } from "@/il8n/LanguageProvider";
 import { saveAuthSession } from "@/lib/auth";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { getAccountProfile } from "@/features/auth/profile";
 
 export default function GoogleAuthCallbackPage() {
   const t = useTranslations();
@@ -44,7 +45,12 @@ export default function GoogleAuthCallbackPage() {
           storedReturnTo.startsWith("/") && !storedReturnTo.startsWith("//")
             ? storedReturnTo
             : "/home";
-        router.replace(returnTo);
+        const profile = await getAccountProfile();
+        router.replace(
+          !profile.cityId || !profile.subcityId
+            ? `/finish-registration?next=${encodeURIComponent(returnTo)}`
+            : returnTo
+        );
       } catch (callbackError) {
         setError(
           callbackError instanceof Error

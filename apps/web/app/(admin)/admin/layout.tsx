@@ -10,10 +10,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="flex items-center justify-between gap-2 px-4 py-2.5 md:border-b md:border-border md:px-5 md:py-5">
           <Link href="/admin" className="flex min-w-0 items-center gap-2.5 rounded-lg">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-paper">
-              <Image src="/image/logo.png" alt="" width={30} height={30} className="object-contain" />
+              <Image src="/image/logo.png" alt="Mnalesh" width={92} height={40} className="h-9 w-[82px] object-contain" />
             </span>
             <span className="leading-tight">
-              <span className="block text-sm font-semibold tracking-tight text-ink">Merkeb Market</span>
               <span className="block text-xs text-ink-muted">Administration</span>
             </span>
           </Link>

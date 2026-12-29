@@ -9,7 +9,7 @@ import { parseFilters } from "@/features/search/utils";
 import { getListings } from "@/features/listings/api";
 import { T } from "@/il8n/T";
 
-export const metadata: Metadata = { title: "Search — Merkeb Market" };
+export const metadata: Metadata = { title: "Search — Mnalesh" };
 
 type SearchPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

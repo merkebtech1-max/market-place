@@ -40,6 +40,11 @@ export interface AdminUser {
   activity: { activeListings: number; soldListings: number; removedListings: number; totalListings: number };
 }
 
+export interface AdminUserDetail extends AdminUser {
+  bio: string | null;
+  reportSummary: ReportHistory & { resolved: number; dismissed: number };
+}
+
 export interface AdminListing {
   id: string;
   title: string;

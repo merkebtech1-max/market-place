@@ -117,7 +117,7 @@ export function EditListing({ id }: { id: string }) {
     const cents = birrToCents(price);
     const next = {
       title: title.trim() ? undefined : t("dashboard.errTitle"),
-      price: Number.isSafeInteger(cents) && cents >= (listing.status === "draft" ? 0 : 1) ? undefined : t("dashboard.errPrice"),
+      price: Number.isSafeInteger(cents) && cents > 1_000 ? undefined : t("sell.errors.priceMinimum"),
     };
     setErrors(next);
     if (next.title || next.price) return;

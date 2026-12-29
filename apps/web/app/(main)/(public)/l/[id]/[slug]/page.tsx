@@ -27,14 +27,14 @@ function formatDate(date: string) {
 export async function generateMetadata({ params }: DetailPageProps): Promise<Metadata> {
   const { id } = await params;
   const listing = await getListing(id).catch(() => null);
-  if (!listing) return { title: "Listing not found — Merkeb Market" };
+  if (!listing) return { title: "Listing not found — Mnalesh" };
 
   const price = formatETB(listing.priceCents);
   const description = `${price} · ${listing.condition.replace("_", " ")} · ${listing.subcity}, ${listing.city}`;
   const image = listing.images[0]?.url;
 
   return {
-    title: `${listing.title} — Merkeb Market`,
+    title: `${listing.title} — Mnalesh`,
     description,
     alternates: { canonical: listingHref(listing.id, listing.title) },
     openGraph: {

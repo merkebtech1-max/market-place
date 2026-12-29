@@ -6,6 +6,7 @@ import type {
   AdminReport,
   AdminReportDetail,
   AdminUser,
+  AdminUserDetail,
   AuditLogEntry,
   PageResponse,
   ReportAction,
@@ -56,6 +57,26 @@ export async function getAdminUsers(search: string, status: AdminUser["status"] 
   return authenticatedApiRequest<PageResponse<AdminUser>>(
     `/admin/users${queryString({ search: search.trim(), status, role, page, limit: 20 })}`,
     { cache: "no-store" }
+  );
+}
+
+export async function getAdminUserDetail(userId: string, signal?: AbortSignal) {
+  const response = await authenticatedApiRequest<{ success: true; data: AdminUserDetail }>(
+    `/admin/users/${encodeURIComponent(userId)}`,
+    { cache: "no-store", signal }
+  );
+  return response.data;
+}
+
+export function sendAdminAnnouncement(input: {
+  titleEn: string;
+  titleAm: string;
+  bodyEn: string;
+  bodyAm: string;
+} & ({ audience: "ALL" } | { audience: "USER"; userId: string })) {
+  return authenticatedApiRequest<{ message: string; count?: number; notificationId?: string }>(
+    "/notifications/system",
+    { method: "POST", body: JSON.stringify(input) }
   );
 }
 

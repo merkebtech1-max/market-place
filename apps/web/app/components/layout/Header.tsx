@@ -25,6 +25,8 @@ import {
   UserPlusIcon,
 } from "@/components/ui/Icon";
 import { marketplaceCategories } from "@/features/catalog/components/CategoryCard";
+import { getSavedListingCount } from "@/features/listings/api";
+import { SAVED_LISTINGS_CHANGED_EVENT } from "@/features/listings/saved";
 import { MESSAGES_READ_EVENT } from "@/features/message/action";
 import { getUnreadMessageCount } from "@/features/message/queries";
 import { getUnreadNotificationCount, NOTIFICATIONS_READ_EVENT } from "@/features/notifications/queries";
@@ -106,11 +108,14 @@ function NotificationsButton({ count }: { count: number }) {
   );
 }
 
-function SavedButton() {
+function SavedButton({ count }: { count: number }) {
   const t = useTranslations();
   return (
-    <HeaderIconLink href="/saved" label={t("nav.saved")}>
-      <HeartIcon className="h-5.5 w-5.5" />
+    <HeaderIconLink href="/saved" label={count ? `${t("nav.saved")} (${count})` : t("nav.saved")}>
+      <span className="relative">
+        <HeartIcon className="h-5.5 w-5.5" />
+        <IconBadge count={count} />
+      </span>
     </HeaderIconLink>
   );
 }
@@ -136,8 +141,8 @@ const mobileCategoryIcons: ComponentType<SVGProps<SVGSVGElement>>[] = [
   PackageIcon,
 ];
 
-function useUnreadCount(userId: string | null, fetchCount: () => Promise<number>, readEvent: string) {
-  const [unread, setUnread] = useState<{ userId: string; count: number }>();
+function useHeaderCount(userId: string | null, fetchCount: () => Promise<number>, refreshEvent: string) {
+  const [result, setResult] = useState<{ userId: string; count: number }>();
   useEffect(() => {
     if (!userId) return;
     let request = 0;
@@ -147,22 +152,22 @@ function useUnreadCount(userId: string | null, fetchCount: () => Promise<number>
       const current = ++request;
       void fetchCount()
         .then((count) => {
-          if (!cancelled && current === request && getAuthSession()?.userId === userId) setUnread({ userId, count });
+          if (!cancelled && current === request && getAuthSession()?.userId === userId) setResult({ userId, count });
         })
         .catch(() => { /* Keep the last known count. */ });
     };
     refresh();
     const timer = window.setInterval(refresh, 60_000);
-    window.addEventListener(readEvent, refresh);
+    window.addEventListener(refreshEvent, refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-      window.removeEventListener(readEvent, refresh);
+      window.removeEventListener(refreshEvent, refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [userId, fetchCount, readEvent]);
-  return unread?.userId === userId ? unread.count : 0;
+  }, [userId, fetchCount, refreshEvent]);
+  return result?.userId === userId ? result.count : 0;
 }
 
 export function Header() {
@@ -182,8 +187,9 @@ export function Header() {
     getServerAuthSession
   );
   const isAuthenticated = Boolean(userId);
-  const unreadCount = useUnreadCount(userId, getUnreadNotificationCount, NOTIFICATIONS_READ_EVENT);
-  const unreadMessages = useUnreadCount(userId, getUnreadMessageCount, MESSAGES_READ_EVENT);
+  const unreadCount = useHeaderCount(userId, getUnreadNotificationCount, NOTIFICATIONS_READ_EVENT);
+  const unreadMessages = useHeaderCount(userId, getUnreadMessageCount, MESSAGES_READ_EVENT);
+  const savedCount = useHeaderCount(userId, getSavedListingCount, SAVED_LISTINGS_CHANGED_EVENT);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -196,14 +202,14 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-border bg-surface shadow-elevation-1">
       <div className="flex h-12 items-center justify-between px-2 md:hidden">
         <Link href="/home" aria-label={t("nav.home")} className="flex items-center text-primary">
-          <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
+          <Image src="/image/logo.png" alt={t("brand.name")} width={92} height={40} className="h-9 w-[82px] object-contain" />
         </Link>
         <div className="flex items-center">
           {isAuthenticated && (
             <>
               <MessagesButton count={unreadMessages} />
               <NotificationsButton count={unreadCount} />
-              <SavedButton />
+              <SavedButton count={savedCount} />
             </>
           )}
           <button
@@ -233,11 +239,10 @@ export function Header() {
           <Image
             src="/image/logo.png"
             alt={t("brand.name")}
-            width={30}
-            height={30}
-            className="object-contain"
+            width={92}
+            height={40}
+            className="h-9 w-[82px] object-contain"
           />
-          <span className="hidden truncate text-base sm:inline">{t("brand.name")}</span>
         </Link>
 
         <SearchInput className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:flex" />
@@ -248,7 +253,7 @@ export function Header() {
               <span className="hidden md:contents">
                 <MessagesButton count={unreadMessages} />
                 <NotificationsButton count={unreadCount} />
-                <SavedButton />
+                <SavedButton count={savedCount} />
               </span>
               <AccountMenu />
             </>
@@ -286,14 +291,14 @@ export function Header() {
         <div className="fixed inset-0 z-[70] h-dvh w-screen overflow-y-auto overscroll-contain bg-surface md:hidden">
           <div className="flex h-12 items-center justify-between border-b border-border px-2">
             <Link href="/home" onClick={() => setMobileMenuOpen(false)} aria-label={t("nav.home")}>
-              <Image src="/image/logo.png" alt={t("brand.name")} width={40} height={40} className="object-contain" />
+              <Image src="/image/logo.png" alt={t("brand.name")} width={92} height={40} className="h-9 w-[82px] object-contain" />
             </Link>
             <div className="flex items-center">
               {isAuthenticated && (
                 <>
                   <MessagesButton count={unreadMessages} />
                   <NotificationsButton count={unreadCount} />
-                  <SavedButton />
+                  <SavedButton count={savedCount} />
                 </>
               )}
               <button

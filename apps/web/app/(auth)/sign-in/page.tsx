@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AuthForm, type AuthMode } from "@/features/auth/components/AuthForm";
 
-export const metadata: Metadata = { title: "Sign in — Merkeb Market" };
+export const metadata: Metadata = { title: "Sign in — Mnalesh" };
 
 type SignInPageProps = {
   searchParams: Promise<{ mode?: string; next?: string }>;

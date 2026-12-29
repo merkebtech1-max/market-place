@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -92,10 +93,28 @@ export class AuthService {
   }
 
   async updateCurrentUser(userId: string, dto: UpdateProfileDto): Promise<CurrentUserProfile> {
-    const data: { displayName?: string; bio?: string | null; sharePickupPhone?: boolean } = {};
+    const data: { displayName?: string; bio?: string | null; sharePickupPhone?: boolean; cityId?: string; subcityId?: string } = {};
     if (dto.displayName !== undefined) data.displayName = dto.displayName.trim();
     if (dto.bio !== undefined) data.bio = dto.bio.trim() || null;
     if (dto.sharePickupPhone !== undefined) data.sharePickupPhone = dto.sharePickupPhone;
+
+    if (dto.cityId !== undefined) {
+      const city = await this.prisma.location.findUnique({ where: { id: dto.cityId } });
+      if (!city || !/addis\s*ababa/i.test(city.nameEn)) {
+        throw new BadRequestException('Only Addis Ababa is available as a city.');
+      }
+      data.cityId = dto.cityId;
+    }
+
+    if (dto.subcityId !== undefined) {
+      const current = await this.prisma.user.findUnique({ where: { id: userId }, select: { cityId: true } });
+      const cityId = dto.cityId ?? current?.cityId;
+      const subcity = await this.prisma.location.findUnique({ where: { id: dto.subcityId } });
+      if (!cityId || !subcity || subcity.parentId !== cityId) {
+        throw new BadRequestException('Select a valid Addis Ababa sub-city.');
+      }
+      data.subcityId = dto.subcityId;
+    }
 
     if (Object.keys(data).length > 0) {
       await this.prisma.user.update({ where: { id: userId }, data });

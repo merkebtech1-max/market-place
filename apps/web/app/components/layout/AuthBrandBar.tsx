@@ -14,11 +14,10 @@ export function AuthBrandBar() {
         <Image
           src="/image/logo.png"
           alt=""
-          width={32}
-          height={32}
-          className="shrink-0 object-contain"
+          width={92}
+          height={40}
+          className="h-9 w-[82px] shrink-0 object-contain"
         />
-        <span className="truncate text-base sm:text-lg">{t("brand.name")}</span>
       </Link>
       <Link href="/home" className="ml-auto rounded-control border border-border/70 bg-surface/80 px-3 py-2 text-sm font-medium text-ink hover:bg-primary-soft">
         {t("auth.backHome")}

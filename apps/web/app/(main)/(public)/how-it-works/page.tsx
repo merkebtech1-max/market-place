@@ -35,7 +35,7 @@ export default function HowItWorksPage() {
   return (
     <Container className="max-w-5xl px-3 py-8 sm:py-12">
       <div className="mx-auto max-w-2xl text-center">
-        <p className="text-sm font-semibold text-primary">Merkeb Market</p>
+        <p className="text-sm font-semibold text-primary">Mnalesh</p>
         <h1 className="mt-2 font-serif text-4xl font-bold leading-tight text-ink sm:text-5xl">How buying and selling works</h1>
         <p className="mt-4 text-base leading-7 text-ink-muted">A simple, safe way to buy and sell locally—from finding an item to completing the exchange.</p>
       </div>

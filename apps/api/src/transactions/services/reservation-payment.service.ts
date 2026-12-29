@@ -49,6 +49,7 @@ export interface ReservationPaymentCheckout {
   baseAmount: number;
   totalAmount: number;
   currency: string;
+  agreedPriceCents: number;
   minimumApplied?: true;
 }
 
@@ -149,9 +150,11 @@ export class ReservationPaymentService {
     const baseUrl = this.config
       .get<string>('MELAPAYS_BASE_URL', 'https://melapays.com/api/v1')
       .replace(/\/$/, '');
-    const commission = await this.reservationFeeService.quote(
+    const agreedPriceCents = await this.resolveAgreedPriceCents(
+      threadId,
       listing.priceCents,
     );
+    const commission = await this.reservationFeeService.quote(agreedPriceCents);
     const fee = commission.commissionCents / 100;
     const webOrigin = this.config
       .get<string>('WEB_ORIGIN', 'http://localhost:3000')
@@ -231,7 +234,7 @@ export class ReservationPaymentService {
       provider: data,
       commission: {
         ...commission,
-        listingPriceCents: listing.priceCents,
+        listingPriceCents: agreedPriceCents,
       },
     };
     const payment = await this.prisma.payment.create({
@@ -263,8 +266,43 @@ export class ReservationPaymentService {
       baseAmount,
       totalAmount,
       currency: data.currency,
+      agreedPriceCents,
       ...(commission.minimumApplied ? { minimumApplied: true } : {}),
     };
+  }
+
+  /** Reads the accepted offer from the server-owned conversation history. */
+  private async resolveAgreedPriceCents(threadId: string, fallbackPriceCents: number): Promise<number> {
+    const messages = await this.prisma.message.findMany({
+      where: { threadId },
+      select: { id: true, body: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const offers = new Map<string, number>();
+    let acceptedPriceCents: number | undefined;
+    for (const message of messages) {
+      if (message.body.startsWith('[[MERKEB_OFFER_V1]]')) {
+        try {
+          const value = JSON.parse(message.body.slice('[[MERKEB_OFFER_V1]]'.length)) as { offerCents?: unknown };
+          if (Number.isSafeInteger(value.offerCents) && Number(value.offerCents) > 0) {
+            offers.set(message.id, Number(value.offerCents));
+          }
+        } catch {
+          // Ignore malformed legacy offer messages.
+        }
+      } else if (message.body.startsWith('[[MERKEB_OFFER_RESPONSE_V1]]')) {
+        try {
+          const value = JSON.parse(message.body.slice('[[MERKEB_OFFER_RESPONSE_V1]]'.length)) as { offerId?: unknown; status?: unknown };
+          if (value.status === 'accepted' && typeof value.offerId === 'string') {
+            const amount = offers.get(value.offerId);
+            if (amount) acceptedPriceCents = amount;
+          }
+        } catch {
+          // Ignore malformed legacy response messages.
+        }
+      }
+    }
+    return acceptedPriceCents ?? fallbackPriceCents;
   }
 
   async getStatus(

@@ -1,14 +1,16 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { CameraIcon, CheckIcon, ShieldIcon } from "@/components/ui/Icon";
 import { getIsAuthenticated, getServerIsAuthenticated, subscribeAuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/il8n/LanguageProvider";
 import { PickupPhoneDialog } from "./PickupPhoneDialog";
+import { getLocationTree } from "@/features/listings/api";
 import {
   accountAvatarUrl,
   deleteProfileImage,
@@ -18,14 +20,29 @@ import {
   validateProfileImage,
 } from "../profile";
 
+type LocationNode = { id: string; nameEn: string; nameAm: string; children?: LocationNode[] };
+
+function findLocation(locations: LocationNode[], predicate: (location: LocationNode) => boolean): LocationNode | null {
+  for (const location of locations) {
+    if (predicate(location)) return location;
+    const nested = findLocation(location.children ?? [], predicate);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 export function SettingsView() {
   const t = useTranslations();
   const isAuthenticated = useSyncExternalStore(subscribeAuthSession, getIsAuthenticated, getServerIsAuthenticated);
   const profile = useAccountProfile(isAuthenticated);
   const [nameDraft, setDisplayName] = useState<string | null>(null);
   const [bioDraft, setBio] = useState<string | null>(null);
+  const [locationDraft, setLocationDraft] = useState<string | null>(null);
+  const [locations, setLocations] = useState<LocationNode[]>([]);
   const displayName = nameDraft ?? profile?.displayName ?? "";
   const bio = bioDraft ?? profile?.bio ?? "";
+  const subcityId = locationDraft ?? profile?.subcityId ?? "";
+  const addisAbaba = useMemo(() => findLocation(locations, (location) => /addis\s*ababa/i.test(location.nameEn)), [locations]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +62,11 @@ export function SettingsView() {
     if (photoUrl) return () => URL.revokeObjectURL(photoUrl);
   }, [photoUrl]);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    getLocationTree().then((result) => setLocations(result as LocationNode[])).catch(() => undefined);
+  }, [isAuthenticated]);
+
   if (!isAuthenticated) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
@@ -60,7 +82,7 @@ export function SettingsView() {
     setSaved(false);
     setError(null);
     try {
-      await updateAccountProfile({ displayName, bio });
+      await updateAccountProfile({ displayName, bio, ...(addisAbaba && subcityId ? { cityId: addisAbaba.id, subcityId } : {}) });
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save your profile.");
@@ -227,6 +249,22 @@ export function SettingsView() {
           />
         </div>
 
+        <div className="grid gap-5 border-t border-border p-6 sm:grid-cols-[180px_1fr] sm:items-start">
+          <div>
+            <p className="font-semibold text-ink">My location</p>
+            <p className="mt-1 text-xs text-ink-muted">Used on your public profile</p>
+          </div>
+          <div className="space-y-3">
+            <Select label="City" value={addisAbaba?.id ?? ""} disabled>
+              {addisAbaba && <option value={addisAbaba.id}>Addis Ababa</option>}
+            </Select>
+            <Select label="Sub-city / area" value={subcityId} onChange={(event) => setLocationDraft(event.target.value)} disabled={!addisAbaba}>
+              <option value="">Select a sub-city</option>
+              {addisAbaba?.children?.map((subcity) => <option key={subcity.id} value={subcity.id}>{subcity.nameEn}</option>)}
+            </Select>
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-ink/2 p-4">
           {error && <p className="mr-auto text-sm text-danger">{error}</p>}
           {saved && <p className="mr-auto flex items-center gap-1.5 text-sm text-success"><CheckIcon className="h-4 w-4" /> Profile saved</p>}
@@ -234,10 +272,6 @@ export function SettingsView() {
         </div>
       </form>
 
-      <section className="rounded-card border border-border bg-surface p-6">
-        <h2 className="font-semibold text-ink">My location</h2>
-        <p className="mt-2 text-sm text-ink-muted">Addis Ababa, Ethiopia</p>
-      </section>
     </div>
   );
 }

@@ -192,7 +192,7 @@ export function Thread({ id }: { id: string }) {
   }
 
   return (
-    <Container className="flex min-h-0 max-w-3xl flex-1 flex-col overflow-hidden bg-surface px-0 sm:border-x sm:border-border">
+    <Container className="flex h-full min-h-0 max-w-3xl flex-1 flex-col overflow-hidden bg-surface px-0 sm:border-x sm:border-border">
       <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-3 py-1">
         <Link href="/messages" aria-label={t("chat.back")} className="tap-target flex items-center">
           <ChevronLeftIcon className="h-5 w-5" />
@@ -236,7 +236,7 @@ export function Thread({ id }: { id: string }) {
       <ul ref={historyRef} onScroll={(event) => {
         const history = event.currentTarget;
         followLatest.current = history.scrollHeight - history.scrollTop - history.clientHeight < 80;
-      }} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain bg-paper/40 px-3 py-3 sm:px-5" aria-live="polite">
+      }} className="basis-0 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain bg-paper/40 px-3 py-3 sm:px-5" aria-live="polite">
       <li className="flex shrink-0 items-start gap-2 rounded-control bg-primary-soft px-3 py-2 text-xs text-ink">
         <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         {t("chat.safety")}
@@ -325,7 +325,7 @@ export function Thread({ id }: { id: string }) {
         )}
       </ul>
 
-      <div className="shrink-0 border-t border-border bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-10 shrink-0 border-t border-border bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {messageError && <p role="alert" className="mb-2 text-sm text-danger">{messageError}</p>}
         <div className="mb-2 flex gap-2 overflow-x-auto">
           {convo.role === "buying" && (

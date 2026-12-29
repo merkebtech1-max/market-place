@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "Merkeb Market"
+    "name": "Mnalesh"
   },
   "nav": {
     "home": "Home",
@@ -112,7 +112,7 @@
     "makeOffer": "Make an offer",
     "similar": "Similar items",
     "safetyTitle": "Meet safely",
-    "safetyBody": "Meet in a public place, inspect the item before paying, and never send money in advance. Merkeb Market does not hold or process payment for goods.",
+    "safetyBody": "Meet in a public place, inspect the item before paying, and never send money in advance. Mnalesh does not hold or process payment for goods.",
     "responseRate": "{rate}% response rate",
     "responseTime": "Usually replies {time}",
     "memberSince": "Member since {date}",
@@ -123,7 +123,7 @@
     "nearbyBody": "More items listed around this area"
   },
   "sell": {
-    "eyebrow": "Sell on Merkeb",
+    "eyebrow": "Sell on Mnalesh",
     "title": "List your item",
     "subtitle": "Choose a category, add clear photos and details, then set a fair local price.",
     "stepsLabel": "Listing steps",
@@ -139,7 +139,14 @@
     "photosCta": "Add a photo",
     "photosHint": "Clear daylight photos work best. You can add more later.",
     "itemTitle": "Title",
-    "itemTitlePlaceholder": "e.g. iPhone 13 Pro 128GB — excellent condition",
+    "itemTitlePlaceholder": "e.g. Item name or model",
+    "titlePlaceholderElectronics": "e.g. iPhone 13 Pro 128GB",
+    "titlePlaceholderFashion": "e.g. Women's blue denim jacket",
+    "titlePlaceholderKids": "e.g. Kids' blue winter jacket",
+    "titlePlaceholderHome": "e.g. Wooden coffee table",
+    "titlePlaceholderBooks": "e.g. The Alchemist paperback",
+    "titlePlaceholderHobbies": "e.g. LEGO City fire station set",
+    "titlePlaceholderSports": "e.g. Mountain bike 26-inch",
     "brand": "Brand",
     "brandPlaceholder": "e.g. Zara, Nike, H&M",
     "size": "Size",
@@ -155,8 +162,8 @@
     "maker": "Brand / maker",
     "makerPlaceholder": "e.g. LEGO, Mattel, handmade",
     "description": "Description",
-    "descriptionPlaceholder": "Include brand, age, what’s included, and any flaws.",
-    "descriptionHint": "At least 20 characters.",
+    "descriptionPlaceholder": "Add optional details, flaws, or what’s included.",
+    "descriptionHint": "Optional — add details, flaws, or what’s included.",
     "pricingTitle": "Price & location",
     "pricingBody": "Set your asking price and where buyers can meet you.",
     "price": "Price",
@@ -177,7 +184,7 @@
     "publish": "Publish listing",
     "saveDraft": "Save draft",
     "draftPhotoHint": "Photos are optional for drafts. Add at least one before publishing.",
-    "photoRequiredToPublish": "Add at least one photo before publishing.",
+    "photoRequiredToPublish": "Add at least 3 photos before publishing.",
     "draftSaveFailed": "Unable to save the draft.",
     "publishFailed": "Unable to publish the listing.",
     "successTitle": "Listing submitted",
@@ -192,9 +199,10 @@
       "color": "Enter the item's color.",
       "model": "Enter the electronics model.",
       "creator": "Enter the author or creator.",
-      "title": "Enter a title of at least 4 characters.",
-      "description": "Add a description of at least 20 characters.",
+      "title": "Enter a title of at least 3 characters.",
+      "description": "Description is optional.",
       "price": "Enter a valid price in ETB.",
+      "priceMinimum": "The listing price must be more than ETB 10.",
       "condition": "Select the item’s condition.",
       "city": "Select a city.",
       "subcity": "Select a sub-city or area."
@@ -317,7 +325,7 @@
     "notFound": "Conversation not found",
     "safety": "Meet in a public place and pay cash in person. Never send money in advance.",
     "offer": "Offer",
-    "noPayment": "Pay the item price directly to the seller. Only the reservation fee goes through Merkeb.",
+    "noPayment": "Pay the item price directly to the seller. Only the reservation fee goes through Mnalesh.",
     "accept": "Accept",
     "decline": "Decline",
     "reserved": "Listing reserved for 48 hours",
@@ -459,7 +467,7 @@
     },
     "push": {
       "title": "Push notifications",
-      "body": "Get alerts even when Merkeb is closed.",
+      "body": "Get alerts even when Mnalesh is closed.",
       "enable": "Turn on notifications",
       "on": "Push notifications are on.",
       "denied": "Notifications are blocked. Allow them in your browser settings.",
@@ -482,7 +490,7 @@
     "support": "Support",
     "signOut": "Sign out",
     "viewAccount": "View account",
-    "signedOutTitle": "Welcome to Merkeb",
+    "signedOutTitle": "Welcome to Mnalesh",
     "signedOutBody": "Sign in to sell, save and message.",
     "createAccount": "Create account"
   },
@@ -503,7 +511,7 @@
   },
   "reservation": {
     "title": "Reservations",
-    "subtitle": "Meet safely, pay outside Merkeb, and confirm the completed exchange.",
+    "subtitle": "Meet safely, pay outside Mnalesh, and confirm the completed exchange.",
     "mine": "My purchases",
     "empty": "You have no reservations yet.",
     "reserve": "Reserve this item",
@@ -524,7 +532,7 @@
       "viewReservations": "View reservations",
       "paymentFailed": "The reservation payment was not completed.",
       "refreshed": "Your payment session expired. Review the updated total before continuing.",
-      "popupBlocked": "Allow pop-ups for Merkeb Market to open MelaPays, then try again.",
+      "popupBlocked": "Allow pop-ups for Mnalesh to open MelaPays, then try again.",
       "loadError": "Unable to prepare checkout. Please try again."
     },
     "loadError": "Unable to load reservations.",
@@ -555,7 +563,7 @@
   },
   "support": {
     "title": "Support",
-    "subtitle": "Help with buying and selling on Merkeb.",
+    "subtitle": "Help with buying and selling on Mnalesh.",
     "topics": {
       "safety": {
         "title": "Stay safe",
@@ -563,7 +571,7 @@
       },
       "offers": {
         "title": "Offers and payment",
-        "body": "Payment never goes through Merkeb. Agree a price in chat, then pay when you meet."
+        "body": "Payment never goes through Mnalesh. Agree a price in chat, then pay when you meet."
       },
       "report": {
         "title": "Report a problem",

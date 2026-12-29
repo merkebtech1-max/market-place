@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { CameraIcon, CheckIcon, ChevronLeftIcon, MapPinIcon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { PickupPhoneDialog } from "@/features/auth/components/PickupPhoneDialog";
 import type { ListingCondition } from "@/features/listings/types";
 import {
@@ -33,6 +34,8 @@ const STEPS: SellStep[] = ["category", "details", "pricing", "review"];
 const CONDITIONS: ListingCondition[] = ["new", "like_new", "good", "fair", "for_parts"];
 const SELL_DRAFT_STORAGE_KEY = "merkeb.sell-draft";
 const SELL_SUBMISSION_STORAGE_KEY = "merkeb.sell-submission";
+const SELL_PHOTO_DB = "merkeb-sell-draft-photos";
+const SELL_PHOTO_STORE = "photos";
 const MAX_PHOTOS = 5;
 
 type SellDraft = {
@@ -41,7 +44,6 @@ type SellDraft = {
   description: string;
   priceEtb: string;
   isNegotiable: boolean;
-  acceptsSwap: boolean;
   condition: ListingCondition | "";
   brand: string;
   size: string;
@@ -60,13 +62,87 @@ type PhotoItem = {
   previewUrl: string;
 };
 
+type StoredPhoto = {
+  id: string;
+  name: string;
+  type: string;
+  lastModified: number;
+  data: ArrayBuffer;
+};
+
+type SellLocation = {
+  id: string;
+  nameEn: string;
+  nameAm: string;
+  children?: SellLocation[];
+};
+
+function openSellPhotoDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = window.indexedDB.open(SELL_PHOTO_DB, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(SELL_PHOTO_STORE)) {
+        request.result.createObjectStore(SELL_PHOTO_STORE, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveSellPhotos(photos: PhotoItem[]) {
+  if (typeof window === "undefined" || !window.indexedDB) return;
+  const db = await openSellPhotoDb();
+  const stored = await Promise.all(photos.map(async ({ id, file }) => ({
+    id,
+    name: file.name,
+    type: file.type,
+    lastModified: file.lastModified,
+    data: await file.arrayBuffer(),
+  })));
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(SELL_PHOTO_STORE, "readwrite");
+    const store = transaction.objectStore(SELL_PHOTO_STORE);
+    store.clear();
+    stored.forEach((photo) => store.put(photo));
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
+}
+
+async function restoreSellPhotos(): Promise<PhotoItem[]> {
+  if (typeof window === "undefined" || !window.indexedDB) return [];
+  const db = await openSellPhotoDb();
+  const stored = await new Promise<StoredPhoto[]>((resolve, reject) => {
+    const request = db.transaction(SELL_PHOTO_STORE, "readonly").objectStore(SELL_PHOTO_STORE).getAll();
+    request.onsuccess = () => resolve(request.result as StoredPhoto[]);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return stored.map((photo) => {
+    const file = new File([photo.data], photo.name, { type: photo.type, lastModified: photo.lastModified });
+    return { id: photo.id, file, previewUrl: URL.createObjectURL(file) };
+  });
+}
+
+async function clearSellPhotos() {
+  if (typeof window === "undefined" || !window.indexedDB) return;
+  const db = await openSellPhotoDb();
+  await new Promise<void>((resolve, reject) => {
+    const request = db.transaction(SELL_PHOTO_STORE, "readwrite").objectStore(SELL_PHOTO_STORE).clear();
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+}
+
 const emptyDraft: SellDraft = {
   categoryId: "",
   title: "",
   description: "",
   priceEtb: "",
   isNegotiable: true,
-  acceptsSwap: false,
   condition: "",
   brand: "",
   size: "",
@@ -87,6 +163,18 @@ function makePhotoId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function findLocation(
+  locations: SellLocation[],
+  predicate: (location: SellLocation) => boolean
+): SellLocation | null {
+  for (const location of locations) {
+    if (predicate(location)) return location;
+    const nested: SellLocation | null = findLocation(location.children ?? [], predicate);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 export function SellFlow() {
   const t = useTranslations();
   const { locale } = useLanguage();
@@ -103,6 +191,7 @@ export function SellFlow() {
   const [draftListingId, setDraftListingId] = useState<string | null>(null);
   const [uploadedPhotoIds, setUploadedPhotoIds] = useState<string[]>([]);
   const [availableCategories, setAvailableCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [locations, setLocations] = useState<Awaited<ReturnType<typeof getLocationTree>>>([]);
   const [errors, setErrors] = useState<Partial<Record<keyof SellDraft | "photos", string>>>({});
   const [submissionMode, setSubmissionMode] = useState<"draft" | "publish">();
@@ -112,7 +201,7 @@ export function SellFlow() {
   const [published, setPublished] = useState(false);
 
   useEffect(() => {
-    const restore = window.setTimeout(() => {
+    const restore = window.setTimeout(async () => {
       try {
         const stored = window.localStorage.getItem(SELL_DRAFT_STORAGE_KEY);
         if (stored) {
@@ -126,9 +215,12 @@ export function SellFlow() {
           setDraftListingId(parsed.listingId ?? null);
           setUploadedPhotoIds(Array.isArray(parsed.uploadedPhotoIds) ? parsed.uploadedPhotoIds : []);
         }
+        const restoredPhotos = await restoreSellPhotos();
+        if (restoredPhotos.length) setPhotos(restoredPhotos);
       } catch {
         window.localStorage.removeItem(SELL_DRAFT_STORAGE_KEY);
         window.localStorage.removeItem(SELL_SUBMISSION_STORAGE_KEY);
+        void clearSellPhotos();
       }
     }, 0);
 
@@ -136,10 +228,18 @@ export function SellFlow() {
   }, []);
 
   useEffect(() => {
-    void Promise.all([getCategories(), getLocationTree()]).then(([nextCategories, nextLocations]) => {
-      setAvailableCategories(nextCategories);
-      setLocations(nextLocations);
-    });
+    // Each step is a new form section; start it at its heading instead of
+    // preserving the scroll position from the previous step's footer.
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [step]);
+
+  useEffect(() => {
+    void Promise.all([getCategories(), getLocationTree()])
+      .then(([nextCategories, nextLocations]) => {
+        setAvailableCategories(nextCategories);
+        setLocations(nextLocations);
+      })
+      .finally(() => setCategoriesLoading(false));
   }, []);
 
   // Revoke blob URLs only when the flow unmounts. Individual removals revoke
@@ -158,17 +258,37 @@ export function SellFlow() {
     [availableCategories, draft.categoryId]
   );
   const isFashionCategory = selectedCategory?.slug === "fashion" || selectedCategory?.slug.includes("fashion") === true;
-  const isHomeCategory = selectedCategory?.slug === "home";
+  const isHomeCategory = selectedCategory?.slug === "home" || selectedCategory?.slug.includes("home") === true;
+  const isKidsCategory = selectedCategory?.slug === "kids" || selectedCategory?.slug.includes("kids") === true;
   const isElectronicsCategory = selectedCategory?.slug === "electronics";
   const isBooksCategory = selectedCategory?.slug === "books-media";
   const isHobbiesCategory = selectedCategory?.slug === "hobbies-collectibles";
   const isSportsCategory = selectedCategory?.slug === "sports";
+  const titlePlaceholder = isElectronicsCategory
+    ? t("sell.titlePlaceholderElectronics")
+    : isKidsCategory
+      ? t("sell.titlePlaceholderKids")
+      : isFashionCategory
+      ? t("sell.titlePlaceholderFashion")
+      : isHomeCategory
+        ? t("sell.titlePlaceholderHome")
+        : isBooksCategory
+          ? t("sell.titlePlaceholderBooks")
+          : isHobbiesCategory
+            ? t("sell.titlePlaceholderHobbies")
+            : isSportsCategory
+              ? t("sell.titlePlaceholderSports")
+              : t("sell.itemTitlePlaceholder");
   const needsBrand = isFashionCategory || isElectronicsCategory || isHobbiesCategory || isSportsCategory;
   const needsSize = isFashionCategory || isSportsCategory;
   const needsMaterial = isHomeCategory;
   const needsColor = isFashionCategory || isHomeCategory || isSportsCategory;
 
-  const selectedCity = locations.find((location) => location.id === draft.city) ?? null;
+  const addisAbaba = useMemo(
+    () => findLocation(locations, (location) => /addis\s*ababa/i.test(location.nameEn)),
+    [locations]
+  );
+  const selectedCity = draft.city === addisAbaba?.id ? addisAbaba : null;
   const selectedSubcity = selectedCity?.children?.find((location) => location.id === draft.subcity) ?? null;
   const subcities = selectedCity?.children ?? [];
 
@@ -184,15 +304,11 @@ export function SellFlow() {
     }
 
     if (current === "details") {
-      if (draft.title.trim().length < 4) {
+      if (draft.title.trim().length < 3) {
         nextErrors.title = t("sell.errors.title");
       }
 
-      if (draft.description.trim().length < 20) {
-        nextErrors.description = t("sell.errors.description");
-      }
-
-      if (requirePhoto && photos.length === 0 && uploadedPhotoIds.length === 0) {
+      if (requirePhoto && photos.length + uploadedPhotoIds.length < 3) {
         nextErrors.photos = t("sell.photoRequiredToPublish");
       }
 
@@ -209,11 +325,11 @@ export function SellFlow() {
     if (current === "pricing") {
       const price = Number(draft.priceEtb);
 
-      if (!draft.priceEtb || Number.isNaN(price) || price < 0) {
-        nextErrors.priceEtb = t("sell.errors.price");
+      if (!draft.priceEtb || Number.isNaN(price) || price <= 10) {
+        nextErrors.priceEtb = t("sell.errors.priceMinimum");
       }
 
-      if (!draft.city) nextErrors.city = t("sell.errors.city");
+      if (!addisAbaba || draft.city !== addisAbaba.id) nextErrors.city = t("sell.errors.city");
       if (!draft.subcity) nextErrors.subcity = t("sell.errors.subcity");
     }
 
@@ -277,6 +393,15 @@ export function SellFlow() {
 
   async function submitListing(mode: "draft" | "publish") {
     if (submitting) return;
+    if (mode === "publish" && !isAuthenticated) {
+      await saveSellPhotos(photos);
+      window.localStorage.setItem(
+        SELL_DRAFT_STORAGE_KEY,
+        JSON.stringify({ draft, step: "review" })
+      );
+      router.push("/sign-in?mode=login&next=%2Fsell");
+      return;
+    }
     for (const fieldStep of ["category", "details", "pricing"] as const) {
       if (!validate(fieldStep, mode === "publish")) {
         setStep(fieldStep);
@@ -301,7 +426,6 @@ export function SellFlow() {
         priceCents: Math.round(Number(draft.priceEtb) * 100),
         isNegotiable: draft.isNegotiable,
         attributes: {
-          acceptsSwap: draft.acceptsSwap,
           ...(needsBrand ? { brand: draft.brand.trim() } : {}),
           ...(needsSize ? { size: draft.size } : {}),
           ...(needsMaterial ? { material: draft.material.trim() } : {}),
@@ -343,6 +467,7 @@ export function SellFlow() {
       if (mode === "publish") await publishListing(listingId);
       window.localStorage.removeItem(SELL_DRAFT_STORAGE_KEY);
       window.localStorage.removeItem(SELL_SUBMISSION_STORAGE_KEY);
+      await clearSellPhotos();
       if (mode === "publish") setPublished(true);
       else router.replace("/dashboard/listings?status=draft");
     } catch (error) {
@@ -406,8 +531,15 @@ export function SellFlow() {
               </h2>
               <p className="mt-1 text-sm text-ink-muted">{t("sell.categoryBody")}</p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
-              {availableCategories.map((cat) => {
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3" aria-busy={categoriesLoading}>
+              {categoriesLoading
+                ? Array.from({ length: 6 }).map((_, index) => (
+                    <div key={index} className="overflow-hidden rounded-card border border-border bg-surface">
+                      <Skeleton className="aspect-[4/3] w-full rounded-none" />
+                      <Skeleton className="m-3 h-4 w-2/3" />
+                    </div>
+                  ))
+                : availableCategories.map((cat) => {
                 const selected = draft.categoryId === cat.id;
                 return (
                   <button
@@ -459,7 +591,7 @@ export function SellFlow() {
                     </div>
                   </button>
                 );
-              })}
+                  })}
             </div>
             {errors.categoryId && (
               <p role="alert" className="text-xs font-medium text-danger">
@@ -574,7 +706,7 @@ export function SellFlow() {
               name="title"
               value={draft.title}
               onChange={(e) => patch({ title: e.target.value })}
-              placeholder={t("sell.itemTitlePlaceholder")}
+              placeholder={titlePlaceholder}
               error={errors.title}
               maxLength={80}
               required
@@ -734,7 +866,8 @@ export function SellFlow() {
               name="price"
               type="number"
               inputMode="numeric"
-              min={0}
+              min={10.01}
+              step="0.01"
               prefix="ETB"
               value={draft.priceEtb}
               onChange={(e) => patch({ priceEtb: e.target.value })}
@@ -753,15 +886,6 @@ export function SellFlow() {
                 />
                 {t("common.negotiable")}
               </label>
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={draft.acceptsSwap}
-                  onChange={(e) => patch({ acceptsSwap: e.target.checked })}
-                  className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                />
-                {t("common.openToSwap")}
-              </label>
             </div>
 
             <div className="space-y-4 rounded-card border border-border bg-surface p-4">
@@ -779,11 +903,11 @@ export function SellFlow() {
                 }}
               >
                 <option value="">{t("sell.cityPlaceholder")}</option>
-                {locations.map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {locale === "am" ? city.nameAm : city.nameEn}
+                {addisAbaba && (
+                  <option value={addisAbaba.id}>
+                    {locale === "am" ? addisAbaba.nameAm : addisAbaba.nameEn}
                   </option>
-                ))}
+                )}
               </Select>
               {errors.city && (
                 <p role="alert" className="text-xs font-medium text-danger">

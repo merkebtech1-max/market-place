@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TagIcon } from "@/components/ui/Icon";
@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/Select";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
 import type { Listing, ListingCondition } from "@/features/listings/types";
 import { useTranslations } from "@/il8n/LanguageProvider";
+import { getLocationTree } from "../api";
 
 const CONDITIONS: ListingCondition[] = ["new", "like_new", "good", "fair", "for_parts"];
 
@@ -22,10 +23,24 @@ export function HomeBrowseFilters({
   defaultSubcity: string;
 }) {
   const t = useTranslations();
-  const subcityOptions = useMemo(
-    () => [...new Set(listings.filter((listing) => listing.city === defaultCity).map((listing) => listing.subcity))],
-    [listings, defaultCity]
-  );
+  const [locations, setLocations] = useState<Awaited<ReturnType<typeof getLocationTree>>>([]);
+  useEffect(() => {
+    let active = true;
+    getLocationTree().then((tree) => {
+      if (active) setLocations(tree);
+    }).catch(() => {
+      // Keep the listing-derived fallback if the location service is unavailable.
+    });
+    return () => { active = false; };
+  }, []);
+  const subcityOptions = useMemo(() => {
+    const city = locations
+      .flatMap((region) => region.children ?? [])
+      .find((candidate) => candidate.nameEn === defaultCity);
+    const complete = city?.children?.map((location) => location.nameEn) ?? [];
+    if (complete.length > 0) return complete;
+    return [...new Set(listings.filter((listing) => listing.city === defaultCity).map((listing) => listing.subcity))];
+  }, [locations, listings, defaultCity]);
   const [subcity, setSubcity] = useState(defaultSubcity);
   const [condition, setCondition] = useState<ListingCondition | "">("");
 

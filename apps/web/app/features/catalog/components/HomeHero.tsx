@@ -34,8 +34,8 @@ export function HomeHero() {
       />
       <div className="absolute inset-0 bg-linear-to-t from-ink/35 via-transparent to-transparent md:bg-linear-to-r md:from-ink/30" aria-hidden />
       <Container className="relative flex min-h-[29rem] items-center px-3 py-6 md:min-h-[34rem] md:px-6 md:py-10">
-        <div className="w-full max-w-sm rounded-sheet bg-surface p-8 shadow-elevation-2 sm:p-10 md:ml-8">
-          <h1 className="font-serif text-4xl font-bold leading-[1.12] text-ink sm:text-5xl">
+        <div className="w-full max-w-md rounded-sheet bg-surface p-8 shadow-elevation-2 sm:p-10 md:ml-8">
+          <h1 className="font-serif text-3xl font-bold leading-[1.12] text-ink sm:text-4xl">
             <T k="home.heroTitle" />
           </h1>
           <ButtonLink href="/sell" size="lg" className="mt-10 w-full">

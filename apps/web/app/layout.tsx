@@ -4,7 +4,7 @@ import { defaultLocale } from "@/il8n/config";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Merkeb Market",
+  title: "Mnalesh",
   description:
     "Buy and sell second-hand goods in your Ethiopian community — verified sellers, real prices, safe local meetups.",
   manifest: "/manifest.webmanifest",

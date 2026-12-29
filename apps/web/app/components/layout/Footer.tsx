@@ -27,11 +27,10 @@ export function Footer() {
             <Image
               src="/image/logo.png"
               alt=""
-              width={32}
-              height={32}
-              className="shrink-0 object-contain"
+              width={92}
+              height={40}
+              className="h-9 w-[82px] shrink-0 object-contain"
             />
-            <span className="min-w-0">{t("brand.name")}</span>
           </div>
           <p className="max-w-xs text-sm text-white/70">{t("home.heroSubtitle")}</p>
         </div>

@@ -186,20 +186,22 @@ export function ReservationsView() {
         </section>
       )}
 
-      <section className="mt-8 rounded-card border border-border bg-surface p-4">
-        <h2 className="font-semibold text-ink">{t("reservation.sellerScan")}</h2>
-        <p className="mt-1 text-sm text-ink-muted">{t("reservation.sellerScanHelp")}</p>
-        <form onSubmit={scan} className="mt-3 space-y-3">
-          <textarea
-            value={scanToken}
-            onChange={(event) => setScanToken(event.target.value)}
-            rows={3}
-            placeholder={t("reservation.tokenPlaceholder")}
-            className="w-full rounded-control border border-border bg-surface p-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          />
-          <Button type="submit" disabled={!scanToken.trim()}>{t("reservation.complete")}</Button>
-        </form>
-      </section>
+      {items?.some((item) => item.status === "RESERVED") && (
+        <section className="mt-8 rounded-card border border-border bg-surface p-4">
+          <h2 className="font-semibold text-ink">{t("reservation.sellerScan")}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{t("reservation.sellerScanHelp")}</p>
+          <form onSubmit={scan} className="mt-3 space-y-3">
+            <textarea
+              value={scanToken}
+              onChange={(event) => setScanToken(event.target.value)}
+              rows={3}
+              placeholder={t("reservation.tokenPlaceholder")}
+              className="w-full rounded-control border border-border bg-surface p-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            <Button type="submit" disabled={!scanToken.trim()}>{t("reservation.complete")}</Button>
+          </form>
+        </section>
+      )}
 
       <ReviewSheet
         key={ratingReservation?.id}

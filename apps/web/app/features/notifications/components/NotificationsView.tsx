@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -20,6 +21,7 @@ function notificationIcon(type: string) {
 
 export function NotificationsView() {
   const { t, locale } = useLanguage();
+  const router = useRouter();
   const [page, setPage] = useState<NotificationPage>();
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -72,6 +74,21 @@ export function NotificationsView() {
     return locale === "am" ? item[`${field}Am`] || item[`${field}En`] : item[`${field}En`] || item[`${field}Am`];
   }
 
+  function notificationHref(item: AppNotification) {
+    if (item.data?.path?.startsWith("/") && !item.data.path.startsWith("//")) return item.data.path;
+    if (item.type.startsWith("RESERVATION_")) return "/reservations";
+    if (item.type.startsWith("LISTING_")) return item.data?.listingId ? `/dashboard/listings/${item.data.listingId}` : "/dashboard/listings";
+    if (item.type.startsWith("RATING_")) return "/dashboard";
+    if (item.type === "REPORT_ACTIONED") return "/support";
+    if (item.type.startsWith("ACCOUNT_")) return "/profile";
+    return "/notifications";
+  }
+
+  async function openNotification(item: AppNotification) {
+    if (!item.readAt) await markRead(item.id);
+    router.push(notificationHref(item));
+  }
+
   return (
     <Container className="max-w-2xl px-3 py-4 sm:py-8">
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -99,7 +116,14 @@ export function NotificationsView() {
           {page.notifications.map((item) => {
             const Icon = notificationIcon(item.type);
             return (
-              <li key={item.id} className={cn("flex items-start gap-3 px-3 py-4", !item.readAt && "bg-primary-soft/30")}>
+              <li
+                key={item.id}
+                role="link"
+                tabIndex={0}
+                onClick={() => void openNotification(item)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void openNotification(item); } }}
+                className={cn("flex cursor-pointer items-start gap-3 px-3 py-4 transition-colors hover:bg-primary-soft/20", !item.readAt && "bg-primary-soft/30")}
+              >
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
                   <Icon className="size-5" />
                 </span>
@@ -109,7 +133,7 @@ export function NotificationsView() {
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <time dateTime={item.createdAt} className="text-xs text-ink-muted">{formatRelativeTime(item.createdAt, locale)}</time>
                     {!item.readAt && (
-                      <Button variant="link" size="sm" disabled={busy} onClick={() => void markRead(item.id)}>{t("notif.markRead")}</Button>
+                      <Button variant="link" size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); void markRead(item.id); }}>{t("notif.markRead")}</Button>
                     )}
                   </div>
                 </div>

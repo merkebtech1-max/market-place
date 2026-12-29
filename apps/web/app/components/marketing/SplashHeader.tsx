@@ -16,11 +16,10 @@ export function SplashHeader() {
         <Image
           src="/image/logo.png"
           alt=""
-          width={30}
-          height={30}
-          className="shrink-0 object-contain"
+          width={92}
+          height={40}
+          className="h-9 w-[82px] shrink-0 object-contain"
         />
-        <span className="truncate text-base">{t("brand.name")}</span>
       </Link>
       <ButtonLink href="/sign-in?mode=login" size="sm" className="shrink-0 px-2.5 sm:px-3">
         <LogInIcon className="h-4 w-4" />

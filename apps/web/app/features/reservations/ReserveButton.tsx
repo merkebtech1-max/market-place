@@ -153,8 +153,8 @@ export function ReserveButton({ listingId, listingTitle, listingPriceCents, thre
     currency: checkout.currency,
     currencyDisplay: "code",
   });
-  const remainingBuyerCents = checkout && listingPriceCents !== undefined
-    ? Math.max(0, listingPriceCents - Math.round(checkout.baseAmount * 100))
+  const remainingBuyerCents = checkout
+    ? Math.max(0, checkout.agreedPriceCents - Math.round(checkout.baseAmount * 100))
     : null;
 
   return (

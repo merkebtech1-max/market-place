@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookmarkIcon, HomeIcon, InboxIcon, ShieldIcon, TagIcon, UserIcon } from "@/components/ui/Icon";
+import { BellIcon, BookmarkIcon, HomeIcon, InboxIcon, ShieldIcon, TagIcon, UserIcon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -10,6 +10,8 @@ const links = [
   { href: "/admin/moderation", label: "Moderation", Icon: ShieldIcon },
   { href: "/admin/users", label: "Users", Icon: UserIcon },
   { href: "/admin/reservations", label: "Reservations", Icon: BookmarkIcon },
+  { href: "/admin/revenue", label: "Revenue", Icon: TagIcon },
+  { href: "/admin/announcements", label: "Announcements", Icon: BellIcon },
   { href: "/admin/audit-log", label: "Audit log", Icon: InboxIcon },
   { href: "/admin/pricing", label: "Pricing", Icon: TagIcon },
 ] as const;
@@ -18,7 +20,7 @@ export function AdminNavigation() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Admin navigation" className="grid grid-cols-3 gap-1 px-2 pb-2 sm:grid-cols-6 sm:px-4 md:grid-cols-1 md:px-3 md:py-4">
+    <nav aria-label="Admin navigation" className="grid grid-cols-4 gap-1 px-2 pb-2 sm:grid-cols-8 sm:px-4 md:grid-cols-1 md:px-3 md:py-4">
       {links.map(({ href, label, Icon }) => {
         const isCurrent = pathname === href;
         const isActive = isCurrent || (href !== "/admin" && pathname?.startsWith(`${href}/`));

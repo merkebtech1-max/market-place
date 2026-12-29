@@ -7,22 +7,36 @@ import { ButtonLink } from "@/components/ui/Button";
 import { CheckIcon, MapPinIcon, SettingsIcon, StarIcon } from "@/components/ui/Icon";
 import { ListingCard } from "@/features/listings/components/ListingsCard";
 import { getMyListings } from "@/features/seller/queries";
+import { getLocationTree } from "@/features/listings/api";
 import type { SellerListing } from "@/features/seller/types";
 import { getIsAuthenticated, getServerIsAuthenticated, subscribeAuthSession } from "@/lib/auth";
 import { useTranslations } from "@/il8n/LanguageProvider";
 import { accountAvatarUrl, useAccountProfile } from "../profile";
+
+type LocationNode = { id: string; nameEn: string; children?: LocationNode[] };
+
+function findLocation(locations: LocationNode[], id: string | null): LocationNode | null {
+  for (const location of locations) {
+    if (location.id === id) return location;
+    const nested: LocationNode | null = findLocation(location.children ?? [], id);
+    if (nested) return nested;
+  }
+  return null;
+}
 
 export function ProfileView() {
   const t = useTranslations();
   const isAuthenticated = useSyncExternalStore(subscribeAuthSession, getIsAuthenticated, getServerIsAuthenticated);
   const profile = useAccountProfile(isAuthenticated);
   const [listings, setListings] = useState<SellerListing[]>([]);
+  const [locations, setLocations] = useState<LocationNode[]>([]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
     getMyListings("all")
       .then(({ items }) => setListings(items.filter((item) => item.status === "active" || item.status === "reserved")))
       .catch(() => setListings([]));
+    getLocationTree().then((result) => setLocations(result as LocationNode[])).catch(() => undefined);
   }, [isAuthenticated]);
 
   if (!isAuthenticated) {
@@ -35,6 +49,7 @@ export function ProfileView() {
   }
 
   if (!profile) return <div className="h-72 animate-pulse rounded-card bg-ink/5" />;
+  const subcity = findLocation(locations, profile.subcityId);
 
   return (
     <div className="space-y-10">
@@ -50,7 +65,7 @@ export function ProfileView() {
             <div className="mt-8 grid gap-6 text-sm sm:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs text-ink-muted">About</p>
-                <p className="mb-2 flex items-center gap-2 text-ink-muted"><MapPinIcon className="h-4 w-4" /> Addis Ababa, Ethiopia</p>
+                <p className="mb-2 flex items-center gap-2 text-ink-muted"><MapPinIcon className="h-4 w-4" /> {[subcity?.nameEn, "Addis Ababa", "Ethiopia"].filter(Boolean).join(", ")}</p>
                 <p className="leading-6 text-ink">{profile.bio || "No profile description added yet."}</p>
               </div>
               <div>

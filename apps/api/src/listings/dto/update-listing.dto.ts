@@ -19,7 +19,7 @@ export class UpdateListingDto {
 
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(1001)
   priceCents?: number;
 
   @IsOptional()

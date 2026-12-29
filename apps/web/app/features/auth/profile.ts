@@ -93,7 +93,7 @@ export async function getAccountProfile() {
   return response.data;
 }
 
-export async function updateAccountProfile(input: { displayName?: string; bio?: string; sharePickupPhone?: boolean }) {
+export async function updateAccountProfile(input: { displayName?: string; bio?: string; sharePickupPhone?: boolean; cityId?: string; subcityId?: string }) {
   const response = await authenticatedApiRequest<{ success: true; data: AccountProfile }>(
     "/auth/me",
     { method: "PATCH", body: JSON.stringify(input) }

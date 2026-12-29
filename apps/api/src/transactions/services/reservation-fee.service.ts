@@ -18,9 +18,9 @@ export class ReservationFeeService {
   constructor(private readonly prisma: PrismaService) {}
 
   async quote(priceCents: number): Promise<ReservationFeeQuote> {
-    if (!Number.isSafeInteger(priceCents) || priceCents < 100) {
+    if (!Number.isSafeInteger(priceCents) || priceCents < 1_001) {
       throw new BadRequestException(
-        'A listing must cost at least ETB 1 to be reserved.',
+        'A listing must cost more than ETB 10 to be reserved.',
       );
     }
 
@@ -57,10 +57,16 @@ export class ReservationFeeService {
     const percentageFeeCents = Math.round(
       (priceCents * tier.percentageBps) / 10_000,
     );
-    let commissionCents = percentageFeeCents;
-    if (tier.minFeeCents !== null)
+    const fixedFeeCents =
+      tier.minFeeCents !== null &&
+      tier.maxFeeCents !== null &&
+      tier.minFeeCents === tier.maxFeeCents
+        ? tier.minFeeCents
+        : null;
+    let commissionCents = fixedFeeCents ?? percentageFeeCents;
+    if (fixedFeeCents === null && tier.minFeeCents !== null)
       commissionCents = Math.max(commissionCents, tier.minFeeCents);
-    if (tier.maxFeeCents !== null)
+    if (fixedFeeCents === null && tier.maxFeeCents !== null)
       commissionCents = Math.min(commissionCents, tier.maxFeeCents);
 
     if (!Number.isSafeInteger(commissionCents) || commissionCents <= 0) {
@@ -73,7 +79,9 @@ export class ReservationFeeService {
       commissionTierId: tier.id,
       commissionCents,
       percentageBps: tier.percentageBps,
-      ...(commissionCents > percentageFeeCents ? { minimumApplied: true } : {}),
+      ...(fixedFeeCents === null && commissionCents > percentageFeeCents
+        ? { minimumApplied: true }
+        : {}),
     };
   }
 }

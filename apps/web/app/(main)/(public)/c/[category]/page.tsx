@@ -15,9 +15,9 @@ export const revalidate = 300;
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { category } = await params;
   const cat = (await getCategories().catch(() => [])).find((item) => item.slug === category);
-  if (!cat) return { title: "Category not found — Merkeb Market" };
+  if (!cat) return { title: "Category not found — Mnalesh" };
   return {
-    title: `${cat.nameEn} for sale — Merkeb Market`,
+    title: `${cat.nameEn} for sale — Mnalesh`,
     description: `Browse ${cat.nameEn.toLowerCase()} listings from verified sellers near you.`,
   };
 }

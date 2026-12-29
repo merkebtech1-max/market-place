@@ -14,8 +14,8 @@ export async function generateMetadata({ params }: SellerProfilePageProps): Prom
   const { handle } = await params;
   const seller = await getPublicSellerProfile(handle).catch(() => null);
   return seller
-    ? { title: `${seller.displayName} — Merkeb Market`, description: seller.bio ?? `View ${seller.displayName}'s marketplace listings.` }
-    : { title: "Seller not found — Merkeb Market" };
+    ? { title: `${seller.displayName} — Mnalesh`, description: seller.bio ?? `View ${seller.displayName}'s marketplace listings.` }
+    : { title: "Seller not found — Mnalesh" };
 }
 
 export default async function SellerProfilePage({ params }: SellerProfilePageProps) {

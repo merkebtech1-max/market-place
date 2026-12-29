@@ -5,6 +5,7 @@ export interface AppNotification {
   titleAm: string;
   bodyEn: string;
   bodyAm: string;
+  data?: { reservationId?: string; listingId?: string; path?: string } | null;
   readAt: string | null;
   createdAt: string;
 }

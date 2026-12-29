@@ -1,21 +1,22 @@
-import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Min, IsObject } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Min, IsObject, MinLength } from 'class-validator';
 import { ListingCondition } from '../../generated/prisma/enums.js';
 
 /** DTO for creating a new listing draft */
 export class CreateListingDto {
   @IsString()
   @IsNotEmpty()
+  @MinLength(3)
   title: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  description: string;
+  description?: string;
 
   @IsEnum(ListingCondition)
   condition: ListingCondition;
 
   @IsInt()
-  @Min(0)
+  @Min(1001)
   priceCents: number;
 
   @IsOptional()
