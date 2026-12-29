@@ -70,13 +70,13 @@ const categoryVisuals: Record<string, Pick<Category, "icon" | "imageUrl">> = {
   electronics: { icon: "🖥️", imageUrl: "/elecronics/Screenshot 2026-09-06 222355.png" },
   vehicles: { icon: "🚗", imageUrl: "/vehicle/Screenshot 2026-09-06 153515.png" },
   furniture: { icon: "🛋️", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
-  fashion: { icon: "👗", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221648.png" },
-  "womens-fashion": { icon: "👗", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221648.png" },
+  fashion: { icon: "👗", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 221116.png" },
+  "womens-fashion": { icon: "👗", imageUrl: "/image/p1.png" },
   "mens-fashion": { icon: "👕", imageUrl: "/cloth and shhse/Screenshot 2026-09-06 153703.png" },
-  "kids-fashion": { icon: "🧸", imageUrl: "/kids/Screenshot 2026-09-06 223530.png" },
-  home: { icon: "🏠", imageUrl: "/Ferniture/Screenshot 2026-09-06 223820.png" },
-  "books-media": { icon: "📚", imageUrl: "/kids/Screenshot 2026-09-06 223423.png" },
-  "hobbies-collectibles": { icon: "🎨", imageUrl: "/image/logo.png" },
+  "kids-fashion": { icon: "🧸", imageUrl: "/kids/Screenshot 2026-09-06 223259.png" },
+  home: { icon: "🏠", imageUrl: "/Ferniture/Screenshot 2026-09-06 192106.png" },
+  "books-media": { icon: "📚", imageUrl: "/Ferniture/Screenshot 2026-09-06 192323.png" },
+  "hobbies-collectibles": { icon: "🎨", imageUrl: "/image/p4.png" },
   sports: { icon: "⚽", imageUrl: "/vehicle/Screenshot 2026-09-06 153342.png" },
   "kids-baby": { icon: "🧸", imageUrl: "/kids/Screenshot 2026-09-06 223530.png" },
 };
@@ -180,6 +180,11 @@ export async function getListing(id: string) {
 export async function getSavedListings() {
   const result = await authenticatedApiRequest<ListingPage>("/listings/saved?limit=50");
   return result.data.map(cardToListing);
+}
+
+export async function getSavedListingCount() {
+  const result = await authenticatedApiRequest<ListingPage>("/listings/saved?limit=1", { cache: "no-store" });
+  return result.meta.total;
 }
 
 export async function saveListing(id: string) {

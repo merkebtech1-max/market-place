@@ -4,7 +4,7 @@ import { Card, CardBody } from "@/components/ui/Card";
 import { useTranslations } from "@/il8n/LanguageProvider";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 
-export function LoginForm({ returnTo = "/dashboard" }: { returnTo?: string }) {
+export function LoginForm({ returnTo = "/home" }: { returnTo?: string }) {
   const t = useTranslations();
 
   return (

@@ -34,8 +34,8 @@ export type SellerReservation = {
     providerFeeCents: number;
     paidAt: string | null;
   } | null;
-  buyer: { id: string; displayName: string; phone: string | null; email: string | null; avatarKey: string | null };
-  listing: { id: string; title: string; priceCents: number; condition: string };
+  buyer: { id: string; displayName: string; phone: string | null; pickupPhone: string | null; email: string | null; avatarKey: string | null };
+  listing: { id: string; title: string; priceCents: number; condition: string; firstImage: { storageKey: string; width: number | null; height: number | null } | null };
 };
 
 export type ReservationPaymentCheckout = {

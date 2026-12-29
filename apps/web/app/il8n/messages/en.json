@@ -39,7 +39,8 @@
     "apply": "Apply filters",
     "clearAll": "Clear all",
     "results": "results",
-    "close": "Close"
+    "close": "Close",
+    "browseListings": "Browse listings"
   },
   "badges": {
     "featured": "Featured",
@@ -58,9 +59,11 @@
     "for_parts": "For parts"
   },
   "home": {
-    "heroTitle": "Buy & Sell Locally. Trade with Trust.",
+    "heroTitle": "Ready to clear out your space?",
     "heroSubtitle": "Verified sellers. Real prices. Safe deals.",
     "getStarted": "Get Started",
+    "startSelling": "Start selling",
+    "learnHowItWorks": "Learn how it works",
     "login": "Login",
     "createAccount": "Create Account",
     "browseListings": "Browse listings",
@@ -227,6 +230,7 @@
     "continueGoogle": "Continue with Google",
     "googleRedirecting": "Opening Google…",
     "googleCompleting": "Completing Google sign-in…",
+    "backHome": "Back to Home",
     "googleFailed": "Google sign-in could not be completed. Please try again.",
     "phoneHelp": "Enter your Ethiopian phone number to receive a verification code.",
     "invalidPhone": "Enter a valid Ethiopian mobile number.",
@@ -509,11 +513,16 @@
       "description": "Pay the reservation fee through MelaPays. Pay the seller for the item when you meet.",
       "reservationFee": "Reservation fee",
       "minimumFeeApplied": "Minimum reservation fee applied",
-      "providerFee": "MelaPays fee",
+      "providerFee": "Processing fee",
+      "remainingBuyer": "Remaining fee you will pay",
       "total": "Total due now",
       "continue": "Continue to payment",
       "preparing": "Getting your checkout total…",
       "verifying": "Complete payment in the MelaPays tab. We’ll confirm your reservation once the payment is verified.",
+      "delayed": "Confirmation is taking longer than expected. We’re still checking this payment.",
+      "checkStatus": "Check payment status",
+      "viewReservations": "View reservations",
+      "paymentFailed": "The reservation payment was not completed.",
       "refreshed": "Your payment session expired. Review the updated total before continuing.",
       "popupBlocked": "Allow pop-ups for Merkeb Market to open MelaPays, then try again.",
       "loadError": "Unable to prepare checkout. Please try again."

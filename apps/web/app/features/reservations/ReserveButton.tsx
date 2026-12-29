@@ -1,18 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, type ButtonProps } from "@/components/ui/Button";
+import { Button, ButtonLink, type ButtonProps } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { useLanguage } from "@/il8n/LanguageProvider";
 import { getAuthSession } from "@/lib/auth";
 import { getConversation } from "@/features/message/queries";
-import { initializeReservationPayment, type ReservationPaymentCheckout } from "./api";
-import { completeReservationCheckout } from "./checkout";
+import { getReservationPaymentStatus, initializeReservationPayment, type ReservationPaymentCheckout } from "./api";
 
 type ReserveButtonProps = Pick<ButtonProps, "children" | "disabled" | "fullWidth" | "size" | "variant"> & {
   listingId: string;
   listingTitle: string;
+  listingPriceCents?: number;
   threadId?: string;
 };
 
@@ -20,21 +20,80 @@ function isExpired(checkout: ReservationPaymentCheckout) {
   return Date.parse(checkout.expiresAt) <= Date.now();
 }
 
-export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProps }: ReserveButtonProps) {
+export function ReserveButton({ listingId, listingTitle, listingPriceCents, threadId, ...buttonProps }: ReserveButtonProps) {
   const { locale, t } = useLanguage();
   const router = useRouter();
   const busy = useRef(false);
-  const hostedWindow = useRef<{ paymentId: string; tab: Window } | null>(null);
+  const checkPayment = useRef<(() => void) | null>(null);
   const [open, setOpen] = useState(false);
   const [checkout, setCheckout] = useState<ReservationPaymentCheckout | null>(null);
-  const [step, setStep] = useState<"preparing" | "paying" | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [pending, setPending] = useState<{ id: string; userId: string; tab: Window } | null>(null);
+  const [delayed, setDelayed] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [refreshed, setRefreshed] = useState(false);
+
+  useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    let inFlight = false;
+    let finished = false;
+    let timer: number | undefined;
+    const slowAfter = Date.now() + 120_000;
+    const delayNotice = window.setTimeout(() => setDelayed(true), 120_000);
+
+    async function refresh(manual = false) {
+      if (!pending || cancelled || finished || inFlight || getAuthSession()?.userId !== pending.userId) return;
+      window.clearTimeout(timer);
+      inFlight = true;
+      if (manual) setChecking(true);
+      try {
+        const payment = await getReservationPaymentStatus(pending.id);
+        if (cancelled || getAuthSession()?.userId !== pending.userId) return;
+        if (payment.status === "VERIFIED" && payment.reservationId) {
+          finished = true;
+          if (!pending.tab.closed) pending.tab.close();
+          window.focus();
+          setOpen(false);
+          router.replace("/reservations");
+        } else if (payment.status === "FAILED" || payment.status === "REFUNDED" || payment.status === "PARTIALLY_REFUNDED") {
+          finished = true;
+          if (!pending.tab.closed) pending.tab.close();
+          setPending(null);
+          setCheckout(null);
+          setError(t("reservation.checkout.paymentFailed"));
+        }
+      } catch {
+        // Keep the same payment when the status request fails temporarily.
+      } finally {
+        inFlight = false;
+        if (!cancelled && getAuthSession()?.userId === pending.userId) {
+          if (manual) setChecking(false);
+          if (!finished) timer = window.setTimeout(refresh, Date.now() < slowAfter ? 2_000 : 15_000);
+        }
+      }
+    }
+
+    const onReturn = () => { if (!document.hidden) void refresh(); };
+    checkPayment.current = () => void refresh(true);
+    void refresh();
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      cancelled = true;
+      checkPayment.current = null;
+      window.clearTimeout(timer);
+      window.clearTimeout(delayNotice);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [pending, router, t]);
 
   const prepare = async (refresh = false) => {
     if (busy.current) return;
     busy.current = true;
-    setStep("preparing");
+    setPreparing(true);
     setError("");
     setRefreshed(false);
     setCheckout(null);
@@ -48,7 +107,7 @@ export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProp
       setError(cause instanceof Error ? cause.message : t("reservation.checkout.loadError"));
     } finally {
       busy.current = false;
-      setStep(null);
+      setPreparing(false);
     }
   };
 
@@ -59,40 +118,33 @@ export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProp
       return;
     }
     setOpen(true);
-    if (!checkout || isExpired(checkout)) void prepare(Boolean(checkout));
+    if (!pending && (!checkout || isExpired(checkout))) void prepare(Boolean(checkout));
   };
 
   const pay = async () => {
-    if (!checkout || busy.current) return;
+    const userId = getAuthSession()?.userId;
+    if (!checkout || busy.current || pending || !userId) return;
     if (isExpired(checkout)) {
       await prepare(true);
       return;
     }
 
-    const previous = hostedWindow.current;
-    const existingTab = previous?.paymentId === checkout.paymentId && !previous.tab.closed ? previous.tab : null;
-    const paymentWindow = existingTab ?? window.open("about:blank", "_blank");
+    const paymentWindow = window.open("about:blank", "_blank");
     if (!paymentWindow) {
       setError(t("reservation.checkout.popupBlocked"));
       return;
     }
 
-    hostedWindow.current = { paymentId: checkout.paymentId, tab: paymentWindow };
-    busy.current = true;
-    setStep("paying");
     setError("");
     setRefreshed(false);
+    setDelayed(false);
     try {
-      if (existingTab) existingTab.focus();
-      await completeReservationCheckout(checkout, paymentWindow, { alreadyOpened: Boolean(existingTab) });
-      setOpen(false);
-      setCheckout(null);
-      router.push("/reservations");
+      paymentWindow.opener = null;
+      paymentWindow.location.href = checkout.checkoutUrl;
+      setPending({ id: checkout.paymentId, userId, tab: paymentWindow });
     } catch (cause) {
+      paymentWindow.close();
       setError(cause instanceof Error ? cause.message : t("reservation.createError"));
-    } finally {
-      busy.current = false;
-      setStep(null);
     }
   };
 
@@ -101,9 +153,9 @@ export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProp
     currency: checkout.currency,
     currencyDisplay: "code",
   });
-  const providerFee = checkout
-    ? (Math.round(checkout.totalAmount * 100) - Math.round(checkout.baseAmount * 100)) / 100
-    : 0;
+  const remainingBuyerCents = checkout && listingPriceCents !== undefined
+    ? Math.max(0, listingPriceCents - Math.round(checkout.baseAmount * 100))
+    : null;
 
   return (
     <>
@@ -115,17 +167,23 @@ export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProp
           title={t("reservation.checkout.title")}
           footer={
             <>
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setOpen(false)}>
-                {t("common.back")}
-              </Button>
+              {pending ? (
+                <ButtonLink href="/reservations" variant="outline" className="flex-1">
+                  {t("reservation.checkout.viewReservations")}
+                </ButtonLink>
+              ) : (
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setOpen(false)}>
+                  {t("common.back")}
+                </Button>
+              )}
               <Button
                 type="button"
                 className="flex-1"
-                loading={step !== null}
-                disabled={buttonProps.disabled || (!checkout && !error)}
-                onClick={() => checkout ? void pay() : void prepare()}
+                loading={preparing || checking}
+                disabled={!pending && (buttonProps.disabled || (!checkout && !error))}
+                onClick={() => pending ? checkPayment.current?.() : checkout ? void pay() : void prepare()}
               >
-                {t(!checkout && error ? "common.retry" : "reservation.checkout.continue")}
+                {t(pending ? "reservation.checkout.checkStatus" : !checkout && error ? "common.retry" : "reservation.checkout.continue")}
               </Button>
             </>
           }
@@ -146,18 +204,20 @@ export function ReserveButton({ listingId, listingTitle, threadId, ...buttonProp
                   </dt>
                   <dd className="shrink-0 tabular-nums">{money.format(checkout.baseAmount)}</dd>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt>{t("reservation.checkout.providerFee")}</dt>
-                  <dd className="shrink-0 tabular-nums">{money.format(providerFee)}</dd>
-                </div>
+                {remainingBuyerCents !== null && (
+                  <div className="flex justify-between gap-3">
+                    <dt>{t("reservation.checkout.remainingBuyer")}</dt>
+                    <dd className="shrink-0 tabular-nums">{money.format(remainingBuyerCents / 100)}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-3 border-t border-border pt-2 font-semibold">
                   <dt>{t("reservation.checkout.total")}</dt>
                   <dd className="shrink-0 tabular-nums">{money.format(checkout.totalAmount)}</dd>
                 </div>
               </dl>
             )}
-            {step === "preparing" && <p role="status" className="text-sm">{t("reservation.checkout.preparing")}</p>}
-            {step === "paying" && <p role="status" className="text-sm">{t("reservation.checkout.verifying")}</p>}
+            {preparing && <p role="status" className="text-sm">{t("reservation.checkout.preparing")}</p>}
+            {pending && <p role="status" className="text-sm">{t(delayed ? "reservation.checkout.delayed" : "reservation.checkout.verifying")}</p>}
             {refreshed && <p role="status" className="text-sm">{t("reservation.checkout.refreshed")}</p>}
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           </div>

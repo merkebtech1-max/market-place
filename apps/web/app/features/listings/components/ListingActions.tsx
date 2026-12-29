@@ -8,7 +8,7 @@ import { getConversation } from "@/features/message/queries";
 import { ReserveButton } from "@/features/reservations/ReserveButton";
 import { getAuthSession } from "@/lib/auth";
 
-export function ListingActions({ listingId, listingTitle, available }: { listingId: string; listingTitle: string; available: boolean }) {
+export function ListingActions({ listingId, listingTitle, listingPriceCents, available }: { listingId: string; listingTitle: string; listingPriceCents: number; available: boolean }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [openingConversation, setOpeningConversation] = useState<"offer" | "message" | null>(null);
@@ -36,7 +36,7 @@ export function ListingActions({ listingId, listingTitle, available }: { listing
 
   return (
     <div className="space-y-2">
-      <ReserveButton listingId={listingId} listingTitle={listingTitle} size="lg" fullWidth disabled={!available}>
+      <ReserveButton listingId={listingId} listingTitle={listingTitle} listingPriceCents={listingPriceCents} size="lg" fullWidth disabled={!available}>
         {available ? t("listing.reserveItem") : t("badges.reserved")}
       </ReserveButton>
       <Button

@@ -39,7 +39,8 @@
     "apply": "ማጣሪያ ተግብር",
     "clearAll": "ሁሉንም አጽዳ",
     "results": "ውጤቶች",
-    "close": "ዝጋ"
+    "close": "ዝጋ",
+    "browseListings": "ዕቃዎችን ያስሱ"
   },
   "badges": {
     "featured": "ተለይቷል",
@@ -58,9 +59,11 @@
     "for_parts": "ለመለዋወጫ"
   },
   "home": {
-    "heroTitle": "በአካባቢዎ ይግዙ እና ይሽጡ። በታማኝነት ይገበያዩ።",
+    "heroTitle": "ቦታዎን ለማጽዳት ዝግጁ ነዎት?",
     "heroSubtitle": "የተረጋገጡ ሻጮች። እውነተኛ ዋጋዎች። ደህንነቱ የተጠበቀ ግብይት።",
     "getStarted": "ይጀምሩ",
+    "startSelling": "መሸጥ ጀምር",
+    "learnHowItWorks": "እንዴት እንደሚሰራ ይወቁ",
     "login": "ግባ",
     "createAccount": "አካውንት ይክፈቱ",
     "browseListings": "ዕቃዎችን ያስሱ",
@@ -227,6 +230,7 @@
     "continueGoogle": "በGoogle ይቀጥሉ",
     "googleRedirecting": "Google በመክፈት ላይ…",
     "googleCompleting": "የGoogle መግቢያን በማጠናቀቅ ላይ…",
+    "backHome": "ወደ መነሻ ተመለስ",
     "googleFailed": "በGoogle መግባት አልተሳካም። እንደገና ይሞክሩ።",
     "phoneHelp": "የማረጋገጫ ኮድ ለመቀበል የኢትዮጵያ ስልክ ቁጥርዎን ያስገቡ።",
     "invalidPhone": "ትክክለኛ የኢትዮጵያ ሞባይል ቁጥር ያስገቡ።",
@@ -509,11 +513,16 @@
       "description": "የማስያዣ ክፍያውን በMelaPays ይክፈሉ። የዕቃውን ዋጋ ከሻጩ ጋር ሲገናኙ ይክፈሉ።",
       "reservationFee": "የማስያዣ ክፍያ",
       "minimumFeeApplied": "ዝቅተኛው የማስያዣ ክፍያ ተተግብሯል",
-      "providerFee": "የMelaPays አገልግሎት ክፍያ",
+      "providerFee": "የአገልግሎት ክፍያ",
+      "remainingBuyer": "የሚቀርዎት የሚከፍሉት ክፍያ",
       "total": "አሁን የሚከፈል ጠቅላላ ድምር",
       "continue": "ወደ ክፍያ ይቀጥሉ",
       "preparing": "ጠቅላላ ክፍያውን በማዘጋጀት ላይ…",
       "verifying": "ክፍያውን በMelaPays ትር ላይ ያጠናቅቁ። ክፍያው ሲረጋገጥ ማስያዣዎን እናረጋግጣለን።",
+      "delayed": "ማረጋገጫው ከተጠበቀው በላይ ጊዜ ወስዷል። ክፍያውን አሁንም እያጣራን ነው።",
+      "checkStatus": "የክፍያ ሁኔታን ያረጋግጡ",
+      "viewReservations": "ማስያዣዎችን ይመልከቱ",
+      "paymentFailed": "የማስያዣ ክፍያው አልተጠናቀቀም።",
       "refreshed": "የክፍያ ጊዜው አልፏል። ከመቀጠልዎ በፊት የዘመነውን ጠቅላላ ክፍያ ይመልከቱ።",
       "popupBlocked": "MelaPays እንዲከፈት ለMerkeb Market ብቅ ባይ መስኮቶችን ይፍቀዱና እንደገና ይሞክሩ።",
       "loadError": "ክፍያውን ማዘጋጀት አልተቻለም። እንደገና ይሞክሩ።"

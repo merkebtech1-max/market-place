@@ -41,8 +41,8 @@ export interface SellerReservationCard {
   createdAt: Date;
   commissionCents: number | null;
   payment: { status: PaymentStatus; amountCents: number; providerFeeCents: number; paidAt: Date | null } | null;
-  buyer: { id: string; displayName: string; phone: string | null; email: string | null; avatarKey: string | null };
-  listing: { id: string; title: string; priceCents: number; condition: string };
+  buyer: { id: string; displayName: string; phone: string | null; pickupPhone: string | null; email: string | null; avatarKey: string | null };
+  listing: { id: string; title: string; priceCents: number; condition: string; firstImage: { storageKey: string; width: number | null; height: number | null } | null };
 }
 
 const RESERVATION_CARD_SELECT = {
@@ -144,12 +144,27 @@ export class ReservationListService {
         createdAt: true,
         commissionCents: true,
         payment: { select: { status: true, amountCents: true, providerFeeCents: true, paidAt: true } },
-        buyer: { select: { id: true, displayName: true, phone: true, email: true, avatarKey: true } },
-        listing: { select: { id: true, title: true, priceCents: true, condition: true } },
+        buyer: { select: { id: true, displayName: true, phone: true, pickupPhone: true, email: true, avatarKey: true } },
+        listing: {
+          select: {
+            id: true,
+            title: true,
+            priceCents: true,
+            condition: true,
+            images: {
+              select: { storageKey: true, width: true, height: true },
+              orderBy: { position: 'asc' },
+              take: 1,
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
-    return reservations;
+    return reservations.map(({ listing, ...reservation }) => ({
+      ...reservation,
+      listing: { ...listing, firstImage: listing.images[0] ?? null },
+    }));
   }
 
   private toCard(row: ReservationRow, hasRated: boolean): ReservationCard {

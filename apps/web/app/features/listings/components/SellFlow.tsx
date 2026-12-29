@@ -392,7 +392,6 @@ export function SellFlow() {
   return (
     <div className="mx-auto max-w-2xl">
       <header className="mb-6 space-y-3">
-        <p className="text-sm font-medium text-primary">{t("sell.eyebrow")}</p>
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{t("sell.title")}</h1>
         <p className="max-w-xl text-sm text-ink-muted">{t("sell.subtitle")}</p>
         <StepProgress step={step} />
